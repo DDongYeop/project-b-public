@@ -1,0 +1,9 @@
+using UnityEngine;
+
+[CreateAssetMenu(fileName = "StageData", menuName = "Stage/MonsterSpawnData", order = 2)]
+public class EntityData : ScriptableObject
+{
+    public string EntityName = string.Empty;
+
+    //TODO: Stat 관련 데이터 추가 
+}
