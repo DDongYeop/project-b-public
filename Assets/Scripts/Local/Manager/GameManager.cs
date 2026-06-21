@@ -18,10 +18,11 @@ public class GameManager : MonoBehaviour
     private List<IManager> managerList;
 
     public UIManager UI = new();
+    public ResourceManager Resource = new();
 
     private void Awake()
     {
-        managerList = new List<IManager>() { UI };
+        managerList = new List<IManager>() { UI, Resource };
         managerList?.ForEach(m => m.Awake());
     }
 
