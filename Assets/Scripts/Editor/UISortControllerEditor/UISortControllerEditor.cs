@@ -121,10 +121,9 @@ public class UISortControllerEditor : EditorWindow
 
     private Color GetTypeColor(UIBaseType type) => type switch
     {
-        UIBaseType.HUD     => new Color(0.2f, 0.5f, 0.2f),
-        UIBaseType.Panel   => new Color(0.2f, 0.3f, 0.6f),
-        UIBaseType.Popup   => new Color(0.6f, 0.4f, 0.1f),
-        UIBaseType.Overlay => new Color(0.5f, 0.1f, 0.5f),
-        _                  => Color.gray,
+        UIBaseType.HUD   => new Color(0.2f, 0.5f, 0.2f),
+        UIBaseType.Panel => new Color(0.2f, 0.3f, 0.6f),
+        UIBaseType.Popup => new Color(0.6f, 0.4f, 0.1f),
+        _                => Color.gray,
     };
 }

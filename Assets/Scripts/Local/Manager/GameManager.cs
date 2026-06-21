@@ -1,0 +1,37 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public class GameManager : MonoBehaviour
+{
+    private static GameManager instance = null;
+
+    public static GameManager Instance
+    {
+        get
+        {
+            if (instance == null)
+                instance = new();
+            return instance;
+        }
+    }
+
+    private List<IManager> managerList;
+
+    public UIManager UI = new();
+
+    private void Awake()
+    {
+        managerList = new List<IManager>() { UI };
+        managerList?.ForEach(m => m.Awake());
+    }
+
+    private void Start()
+    {
+        managerList?.ForEach(m => m.Start());  
+    } 
+
+    private void OnDestroy()
+    {
+        managerList?.ForEach(m => m.OnDestory());
+    }
+}
