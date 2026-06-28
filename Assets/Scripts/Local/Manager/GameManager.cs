@@ -19,10 +19,11 @@ public class GameManager : MonoBehaviour
 
     public UIManager UI = new();
     public ResourceManager Resource = new();
+    public StageManager Stage = new();
 
     private void Awake()
     {
-        managerList = new List<IManager>() { UI, Resource };
+        managerList = GetManagerList();
         managerList?.ForEach(m => m.Awake());
     }
 
@@ -34,5 +35,17 @@ public class GameManager : MonoBehaviour
     private void OnDestroy()
     {
         managerList?.ForEach(m => m.OnDestory());
+    }
+
+    private List<IManager> GetManagerList()
+    {
+        var managers = new List<IManager>()
+        {
+            UI,
+            Resource,
+            Stage,
+        };
+
+        return managers;
     }
 }

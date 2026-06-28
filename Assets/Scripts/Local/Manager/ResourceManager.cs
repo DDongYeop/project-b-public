@@ -25,6 +25,13 @@ public class ResourceManager : IManager
         return (asset, handle);
     }
 
+    public async UniTask<(T asset, AsyncOperationHandle<T> handle)> LoadByGuidAsync<T>(string guid)
+    {
+        var handle = Addressables.LoadAssetAsync<T>(new AssetReference(guid));
+        var asset = await handle;
+        return (asset, handle);
+    }
+
     public void Release<T>(T obj)
     {
         Addressables.Release(obj);

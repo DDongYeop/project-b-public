@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-[CreateAssetMenu(fileName = "StageData", menuName = "Stage/StageData", order = 1)]
+[CreateAssetMenu(fileName = "StageData", menuName = "ScriptableObject/Stage/StageData", order = 1)]
 public class StageWaveData : ScriptableObject
 {
     [Header("Stage Wave Default Data")]
