@@ -7,7 +7,7 @@ public class ResponsiveContainer : MonoBehaviour
     [Header("Responsive Type")]
     [SerializeField] private UpdateType updateType = UpdateType.None;
     [SerializeField] private LayoutFitType layoutFitType = LayoutFitType.None;
-    [SerializeField] private LayoutDirectionType layoutDirectionType = LayoutDirectionType.Vertical;
+    [SerializeField] private LayoutDirectionType layoutDirectionType = LayoutDirectionType.None;
     [SerializeField] private AlignmentAnchorType anchorType = AlignmentAnchorType.None;
 
     [Header("Distance")]
@@ -82,7 +82,6 @@ public class ResponsiveContainer : MonoBehaviour
 
             Vector2 size = child.rect.size;
 
-            // 자식을 항상 top-left 기준으로 고정 → pivot 변경 영향 없음
             child.anchorMin = new Vector2(0f, 1f);
             child.anchorMax = new Vector2(0f, 1f);
             child.pivot = new Vector2(0f, 1f);
@@ -103,11 +102,7 @@ public class ResponsiveContainer : MonoBehaviour
 
         if (cursor > 0f) cursor -= spacing;
 
-        // anchorType은 parent의 pivot(어느 방향으로 늘어날지)만 제어
-        _rectTransform.pivot = AnchorToVector2(anchorType);
-        _rectTransform.sizeDelta = isVertical
-            ? new Vector2(crossSize + margin.left + margin.right, cursor + margin.top + margin.bottom)
-            : new Vector2(cursor + margin.left + margin.right, crossSize + margin.top + margin.bottom);
+        _rectTransform.sizeDelta = isVertical ? new Vector2(crossSize + margin.left + margin.right, cursor + margin.top + margin.bottom) : new Vector2(cursor + margin.left + margin.right, crossSize + margin.top + margin.bottom);
     }
 
     private void FitToParent()
