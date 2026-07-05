@@ -20,6 +20,7 @@ public class GameManager : MonoBehaviour
     public UIManager UI = new();
     public ResourceManager Resource = new();
     public StageManager Stage = new();
+    public ProjectSettingManager ProjectSetting = new();
 
     private void Awake()
     {
@@ -44,6 +45,7 @@ public class GameManager : MonoBehaviour
             UI,
             Resource,
             Stage,
+            ProjectSetting,
         };
 
         return managers;
