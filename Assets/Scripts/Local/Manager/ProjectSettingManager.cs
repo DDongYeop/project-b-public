@@ -21,7 +21,7 @@ public class ProjectSettingManager : IManager
     {
     }
 
-    public bool TryGet(out ProjectSettingData data)
+    public bool TryGetData(out ProjectSettingData data)
     {
         data = this.data;
         return data != null;

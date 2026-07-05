@@ -11,7 +11,20 @@ public class ResourceManager : IManager
 
         if (obj.TryGetComponent(out T templete) is false)
         {
-            Addressables.Release(obj);
+            Addressables.ReleaseInstance(obj);
+            return default;
+        }
+
+        return templete;
+    }
+
+    public async UniTask<T> InstantiateUIByGuidAsync<T>(string guid, Transform parent = null) 
+    {
+        var obj = await Addressables.InstantiateAsync(new AssetReference(guid), parent);
+
+        if (obj.TryGetComponent(out T templete) is false)
+        {
+            Addressables.ReleaseInstance(obj);
             return default;
         }
 
@@ -35,6 +48,11 @@ public class ResourceManager : IManager
     public void Release<T>(T obj)
     {
         Addressables.Release(obj);
+    }
+
+    public void ReleaseInstance(GameObject obj)
+    {
+        Addressables.ReleaseInstance(obj);
     }
 
     public void Release<T>(AsyncOperationHandle<T> handle)

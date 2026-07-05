@@ -1,15 +1,113 @@
+using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
+using Unity.VisualScripting;
 using UnityEngine;
 
 public class Stage : MonoBehaviour
 {
-    public void InitializeStage(StageData stageData)
+    private StageData currentStageData = null;
+    public StageData CurrentStageData => currentStageData;
+
+    private EntityBaseFSM playerFSM = null;
+    private List<EntityBaseFSM> enemyFSMList = new();
+
+    private byte waveIndex = 0;
+    public byte WaveIndex => waveIndex;
+
+    [SerializeField] private Transform entitySpawnBaseTransform = null;
+
+    public async UniTask InitializeStage(StageData stageData)
     {
-        
+        this.currentStageData = stageData;
+        waveIndex = 0;
+
+        await SpawnPlayer(stageData.PlayerPositionX);
+        await SpawnEnemy();
     }
 
     public void ReleaseStage()
     {
         // @Todo: 차후 Pooling으로 변경 
+        ReleasePlayer();
+        ReleaseMonster();
+
         Destroy(gameObject);
+    }
+
+    private async UniTask SpawnPlayer(int playerSpawnPositionX)
+    {
+        var isGetData = GameManager.Instance.ProjectSetting.TryGetData(out var projectSettingData);
+        if (isGetData is false)
+        {
+            Debug.LogError("Project Setting Data is null.");
+            return;
+        }
+
+        var playerKey = projectSettingData.DefaultPlayerDataGuid;
+        playerFSM = await GameManager.Instance.Resource.InstantiateUIByGuidAsync<EntityBaseFSM>(playerKey, entitySpawnBaseTransform);
+        SetEntityPosition(playerFSM, playerSpawnPositionX);
+    }
+
+    private async UniTask SpawnEnemy()
+    {
+        if (TryGetStageWaveData(out var stageWaveData) is false)
+        {
+            Debug.LogError("Project Setting Data is null.");
+            return;
+        }
+        
+        ReleaseMonster();
+        foreach (var monsterSpawnData in stageWaveData.MonsterSpawnDataList)
+        {
+            if (monsterSpawnData.EntityData == null || monsterSpawnData.EntityData.EntityBaseFSM == null)
+                continue;
+
+            var enemyFSM = Instantiate(monsterSpawnData.EntityData.EntityBaseFSM, entitySpawnBaseTransform);
+            SetEntityPosition(enemyFSM, monsterSpawnData.PositionX);
+            enemyFSMList.Add(enemyFSM);
+        }
+    } 
+
+    private bool TryGetStageWaveData(out StageWaveData stageWaveData)
+    {
+        stageWaveData = null;
+        if (currentStageData == null)
+            return false;
+
+        stageWaveData = currentStageData.StageWaveDataList.Find(x => x.WaveIndex == waveIndex);
+        return stageWaveData != null;
+    }
+
+    private void SetEntityPosition(EntityBaseFSM entityBase, int positionX)
+    {
+        if (entityBase == null)
+        {
+            Debug.LogError("Entity is null");
+            return;
+        }
+
+        //@Todo: Platform 방식 지정 후 추가
+    }
+
+    private void ReleasePlayer()
+    {
+        if (playerFSM == null)
+            return;
+
+        GameManager.Instance.Resource.ReleaseInstance(playerFSM.gameObject);
+        playerFSM = null;
+    }
+
+    private void ReleaseMonster()
+    {
+        if (enemyFSMList.IsUnityNull())
+            return;
+
+        foreach (var enemyFSM in enemyFSMList)
+        {
+            Destroy(enemyFSM.gameObject);
+        }
+        
+        enemyFSMList.Clear();
     }
 }

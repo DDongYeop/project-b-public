@@ -1,3 +1,4 @@
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 public class StageManager : IManager
@@ -41,6 +42,6 @@ public class StageManager : IManager
             return;
         }
 
-        stage.InitializeStage(stageData);
+        stage.InitializeStage(stageData).Forget();
     }
 }
