@@ -3,7 +3,7 @@ using Cysharp.Threading.Tasks;
 using Unity.VisualScripting;
 using UnityEngine;
 
-public class Stage : MonoBehaviour
+public partial class Stage : MonoBehaviour
 {
     private StageData currentStageData = null;
     public StageData CurrentStageData => currentStageData;
@@ -15,6 +15,9 @@ public class Stage : MonoBehaviour
     public byte WaveIndex => waveIndex;
 
     [SerializeField] private Transform entitySpawnBaseTransform = null;
+
+    [SerializeField] private Transform platformBaseTransform = null;
+    [SerializeField] private List<Platform> platformList = new();
 
     public async UniTask InitializeStage(StageData stageData)
     {
@@ -86,7 +89,14 @@ public class Stage : MonoBehaviour
             return;
         }
 
-        //@Todo: Platform 방식 지정 후 추가
+        var platform = platformList.Find(x => x.PlatformIndex == positionX);
+        if (platform == null)
+        {
+            Debug.LogError($"Platform index {positionX} is not found.");
+            return;
+        }
+
+        entityBase.transform.position = platform.transform.position;
     }
 
     private void ReleasePlayer()
