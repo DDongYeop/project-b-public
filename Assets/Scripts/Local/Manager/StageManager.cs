@@ -1,9 +1,13 @@
+using System;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 public class StageManager : IManager
 {
     private Stage stage = null;
+
+    public event Action<StageData> OnStageChanged = null;
+    public event Action<byte> OnWaveChanged = null;
 
     public void Awake()
     {
@@ -42,6 +46,12 @@ public class StageManager : IManager
             return;
         }
 
+        OnStageChanged?.Invoke(stageData);
         stage.InitializeStage(stageData).Forget();
+    }
+
+    public void NotifyWaveChanged(byte waveIndex)
+    {
+        OnWaveChanged?.Invoke(waveIndex);
     }
 }

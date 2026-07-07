@@ -22,10 +22,16 @@ public partial class Stage : MonoBehaviour
     public async UniTask InitializeStage(StageData stageData)
     {
         this.currentStageData = stageData;
-        waveIndex = 0;
+        SetWaveIndex(0);
 
         await SpawnPlayer(stageData.PlayerPositionX);
         await SpawnEnemy();
+    }
+
+    private void SetWaveIndex(byte newWaveIndex)
+    {
+        waveIndex = newWaveIndex;
+        GameManager.Instance.Stage.NotifyWaveChanged(waveIndex);
     }
 
     public void ReleaseStage()

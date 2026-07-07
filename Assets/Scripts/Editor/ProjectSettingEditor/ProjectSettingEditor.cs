@@ -24,6 +24,7 @@ public class ProjectSettingEditor : EditorWindow
         _categories = new List<ProjectSettingCategory>
         {
             new StageCategory(),
+            new HUDUICategory(),
         };
         _selectedIndex = 0;
     }
