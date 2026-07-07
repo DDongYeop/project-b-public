@@ -19,6 +19,32 @@ public class StageManager : IManager
 
     public void Start()
     {
+        StartDefaultStage().Forget();
+    }
+
+    private async UniTaskVoid StartDefaultStage()
+    {
+        if (GameManager.Instance.ProjectSetting.TryGetData(out var projectSettingData) is false)
+        {
+            Debug.LogError("Project Setting Data is null.");
+            return;
+        }
+
+        var guid = projectSettingData.DefaultStageDataGuid;
+        if (string.IsNullOrEmpty(guid))
+        {
+            Debug.LogError("Default Stage Data Guid is empty. Check ProjectSetting.");
+            return;
+        }
+
+        var (stageData, _) = await GameManager.Instance.Resource.LoadByGuidAsync<StageData>(guid);
+        if (stageData == null)
+        {
+            Debug.LogError($"Default Stage Data not found. Guid: {guid}");
+            return;
+        }
+
+        StartStage(stageData);
     }
 
     public void StartStage(StageData stageData)

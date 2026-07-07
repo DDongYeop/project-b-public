@@ -5,15 +5,7 @@ public class GameManager : MonoBehaviour
 {
     private static GameManager instance = null;
 
-    public static GameManager Instance
-    {
-        get
-        {
-            if (instance == null)
-                instance = new();
-            return instance;
-        }
-    }
+    public static GameManager Instance => instance;
 
     private List<IManager> managerList;
 
@@ -24,6 +16,8 @@ public class GameManager : MonoBehaviour
 
     private void Awake()
     {
+        instance = this;
+
         managerList = GetManagerList();
         managerList?.ForEach(m => m.Awake());
     }

@@ -18,8 +18,14 @@ public class ResourceManager : IManager
         return templete;
     }
 
-    public async UniTask<T> InstantiateUIByGuidAsync<T>(string guid, Transform parent = null) 
+    public async UniTask<T> InstantiateUIByGuidAsync<T>(string guid, Transform parent = null)
     {
+        if (string.IsNullOrEmpty(guid))
+        {
+            Debug.LogError($"[ResourceManager] InstantiateUIByGuidAsync failed. guid is null or empty. Type={typeof(T).Name}");
+            return default;
+        }
+
         var obj = await Addressables.InstantiateAsync(new AssetReference(guid), parent);
 
         if (obj.TryGetComponent(out T templete) is false)
@@ -40,6 +46,12 @@ public class ResourceManager : IManager
 
     public async UniTask<(T asset, AsyncOperationHandle<T> handle)> LoadByGuidAsync<T>(string guid)
     {
+        if (string.IsNullOrEmpty(guid))
+        {
+            Debug.LogError($"[ResourceManager] LoadByGuidAsync failed. guid is null or empty. Type={typeof(T).Name}");
+            return (default, default);
+        }
+
         var handle = Addressables.LoadAssetAsync<T>(new AssetReference(guid));
         var asset = await handle;
         return (asset, handle);

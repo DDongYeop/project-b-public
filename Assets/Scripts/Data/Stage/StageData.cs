@@ -11,6 +11,10 @@ public class StageData : ScriptableObject
     public StageType StageType = StageType.None;
     public List<StageWaveData> StageWaveDataList = new List<StageWaveData>();
 
+    [Header("Stage Platform Data")]
+    public Platform PlatformPrefab = null;
+    public List<PlatformSpawnData> PlatformSpawnDataList = new List<PlatformSpawnData>();
+
     [Header("Stage Player Data")]
     public int PlayerPositionX = 0;
 }

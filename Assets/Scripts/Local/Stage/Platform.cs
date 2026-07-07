@@ -2,6 +2,11 @@ using UnityEngine;
 
 public class Platform : MonoBehaviour
 {
-    [SerializeField] private int platformIndex = 0;
+    private int platformIndex = 0;
     public int PlatformIndex => platformIndex;
+
+    public void InitializePlatform(int newPlatformIndex)
+    {
+        platformIndex = newPlatformIndex;
+    }
 }

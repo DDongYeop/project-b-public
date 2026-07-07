@@ -17,13 +17,14 @@ public partial class Stage : MonoBehaviour
     [SerializeField] private Transform entitySpawnBaseTransform = null;
 
     [SerializeField] private Transform platformBaseTransform = null;
-    [SerializeField] private List<Platform> platformList = new();
+    private List<Platform> platformList = new();
 
     public async UniTask InitializeStage(StageData stageData)
     {
         this.currentStageData = stageData;
         SetWaveIndex(0);
 
+        SpawnPlatform();
         await SpawnPlayer(stageData.PlayerPositionX);
         await SpawnEnemy();
     }
@@ -36,11 +37,43 @@ public partial class Stage : MonoBehaviour
 
     public void ReleaseStage()
     {
-        // @Todo: 차후 Pooling으로 변경 
+        // @Todo: 차후 Pooling으로 변경
         ReleasePlayer();
         ReleaseMonster();
+        ReleasePlatform();
 
         Destroy(gameObject);
+    }
+
+    private void SpawnPlatform()
+    {
+        if (currentStageData == null || currentStageData.PlatformPrefab == null)
+        {
+            Debug.LogError("Stage Platform Data is null.");
+            return;
+        }
+
+        ReleasePlatform();
+        foreach (var platformSpawnData in currentStageData.PlatformSpawnDataList)
+        {
+            var platform = Instantiate(currentStageData.PlatformPrefab, platformBaseTransform);
+            platform.transform.localPosition = platformSpawnData.Position;
+            platform.InitializePlatform(platformSpawnData.PlatformIndex);
+            platformList.Add(platform);
+        }
+    }
+
+    private void ReleasePlatform()
+    {
+        if (platformList.IsUnityNull())
+            return;
+
+        foreach (var platform in platformList)
+        {
+            Destroy(platform.gameObject);
+        }
+
+        platformList.Clear();
     }
 
     private async UniTask SpawnPlayer(int playerSpawnPositionX)
