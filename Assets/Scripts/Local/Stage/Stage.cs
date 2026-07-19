@@ -95,6 +95,7 @@ public partial class Stage : MonoBehaviour
         }
 
         playerFSM = Instantiate(playerData.EntityBaseFSM, entitySpawnBaseTransform);
+        playerFSM.InitializeStat(playerData.BaseStat);
         GameManager.Instance.Resource.Release(handle);
         SetEntityPosition(playerFSM, playerSpawnPositionX);
     }
@@ -114,6 +115,7 @@ public partial class Stage : MonoBehaviour
                 continue;
 
             var enemyFSM = Instantiate(monsterSpawnData.EntityData.EntityBaseFSM, entitySpawnBaseTransform);
+            enemyFSM.InitializeStat(monsterSpawnData.EntityData.BaseStat);
             SetEntityPosition(enemyFSM, monsterSpawnData.PositionX);
             enemyFSMList.Add(enemyFSM);
         }

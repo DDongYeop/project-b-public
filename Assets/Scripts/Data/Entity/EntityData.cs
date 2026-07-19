@@ -5,5 +5,6 @@ public class EntityData : ScriptableObject
 {
     public EntityBaseFSM EntityBaseFSM = null;
 
-    //TODO: Stat 관련 데이터 추가 
+    [Header("Stat")]
+    public EntityStatData BaseStat;
 }

@@ -13,3 +13,7 @@ MonoBehaviour:
   m_Name: PlayerData
   m_EditorClassIdentifier: Assembly-CSharp::EntityData
   EntityBaseFSM: {fileID: 6489302552872141245, guid: 8ff6107e870004670b6d375086fb2132, type: 3}
+  BaseStat:
+    MaxHP: 100
+    Attack: 10
+    Defense: 5

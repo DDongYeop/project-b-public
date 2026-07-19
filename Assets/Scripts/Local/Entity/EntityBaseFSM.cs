@@ -2,15 +2,11 @@ using UnityEngine;
 
 public class EntityBaseFSM : MonoBehaviour
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-        
-    }
+    protected EntityStats stats = null;
+    public EntityStats Stats => stats;
 
-    // Update is called once per frame
-    void Update()
+    public void InitializeStat(EntityStatData statData)
     {
-        
+        stats = new EntityStats(statData);
     }
 }
