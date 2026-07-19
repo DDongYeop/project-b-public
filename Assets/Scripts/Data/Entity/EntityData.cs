@@ -1,6 +1,6 @@
 using UnityEngine;
 
-[CreateAssetMenu(fileName = "StageData", menuName = "ScriptableObject/Stage/MonsterSpawnData", order = 2)]
+[CreateAssetMenu(fileName = "EntityData", menuName = "ScriptableObject/Stage/EntityData", order = 2)]
 public class EntityData : ScriptableObject
 {
     public EntityBaseFSM EntityBaseFSM = null;

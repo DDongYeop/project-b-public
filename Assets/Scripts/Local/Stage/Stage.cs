@@ -86,7 +86,16 @@ public partial class Stage : MonoBehaviour
         }
 
         var playerKey = projectSettingData.DefaultPlayerDataGuid;
-        playerFSM = await GameManager.Instance.Resource.InstantiateUIByGuidAsync<EntityBaseFSM>(playerKey, entitySpawnBaseTransform);
+        var (playerData, handle) = await GameManager.Instance.Resource.LoadByGuidAsync<EntityData>(playerKey);
+        if (playerData == null || playerData.EntityBaseFSM == null)
+        {
+            Debug.LogError($"Player EntityData is null. guid={playerKey}");
+            GameManager.Instance.Resource.Release(handle);
+            return;
+        }
+
+        playerFSM = Instantiate(playerData.EntityBaseFSM, entitySpawnBaseTransform);
+        GameManager.Instance.Resource.Release(handle);
         SetEntityPosition(playerFSM, playerSpawnPositionX);
     }
 
