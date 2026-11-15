@@ -1,7 +1,6 @@
-[System.Serializable]
 public class ProjectSettingData
 {
-    public string DefaultStageDataGuid = string.Empty;
-    public string DefaultPlayerDataGuid = string.Empty;
-    public string HUDWaveIconGuid = string.Empty;
+    public int DefaultStageId = 0;
+    public int DefaultPlayerEntityId = 0;
+    public string HUDWaveIconAddress = string.Empty;
 }

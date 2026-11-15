@@ -11,7 +11,7 @@ public enum StageType
 public struct MonsterSpawnData
 {
     public int PositionX;
-    public EntityData EntityData;
+    public int EntityId;
 }
 
 [Serializable]

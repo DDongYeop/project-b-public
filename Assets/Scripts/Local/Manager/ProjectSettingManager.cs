@@ -1,10 +1,7 @@
-using System.IO;
 using UnityEngine;
 
 public class ProjectSettingManager : IManager
 {
-    private const string JsonPath = "Assets/Data/ProjectSetting/ProjectSettingData.json";
-
     private ProjectSettingData data = null;
 
     public void Awake()
@@ -27,16 +24,35 @@ public class ProjectSettingManager : IManager
         return data != null;
     }
 
+    // ProjectSetting.csv 형식: Key,Value
     private void Load()
     {
-        if (File.Exists(JsonPath) is false)
+        var table = GameManager.Instance.Resource.LoadCsv(TableKey.ProjectSetting);
+        if (table == null)
         {
-            Debug.LogError($"ProjectSettingData not found at {JsonPath}");
-            data = new ProjectSettingData();
+            Debug.LogError($"ProjectSetting table not found. key={TableKey.ProjectSetting}");
             return;
         }
 
-        var json = File.ReadAllText(JsonPath);
-        data = JsonUtility.FromJson<ProjectSettingData>(json) ?? new ProjectSettingData();
+        data = new ProjectSettingData();
+        foreach (var row in table.Rows)
+        {
+            var key = row.GetString("Key");
+            switch (key)
+            {
+                case nameof(ProjectSettingData.DefaultStageId):
+                    data.DefaultStageId = row.GetInt("Value");
+                    break;
+                case nameof(ProjectSettingData.DefaultPlayerEntityId):
+                    data.DefaultPlayerEntityId = row.GetInt("Value");
+                    break;
+                case nameof(ProjectSettingData.HUDWaveIconAddress):
+                    data.HUDWaveIconAddress = row.GetString("Value");
+                    break;
+                default:
+                    Debug.LogWarning($"[CSV] {table.Name} line {row.Line}: unknown key \"{key}\".");
+                    break;
+            }
+        }
     }
 }

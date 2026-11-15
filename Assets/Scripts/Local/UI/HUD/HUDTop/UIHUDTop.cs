@@ -46,7 +46,7 @@ public class UIHUDTop : UIHUD
         if (stageText == null)
             return;
 
-        stageText.text = stageData == null ? string.Empty : stageData.name;
+        stageText.text = stageData == null ? string.Empty : stageData.Name;
     }
 
     private async UniTask RefreshWaveIcon(StageData stageData)
@@ -63,10 +63,10 @@ public class UIHUDTop : UIHUD
         var waveCount = stageData == null ? 0 : stageData.StageWaveDataList.Count;
         for (int i = 0; i < waveCount; i++)
         {
-            var waveIcon = await GameManager.Instance.Resource.InstantiateUIByGuidAsync<RectTransform>(projectSettingData.HUDWaveIconGuid, waveIconBaseTransform);
+            var waveIcon = await GameManager.Instance.Resource.InstantiateAsync<RectTransform>(projectSettingData.HUDWaveIconAddress, waveIconBaseTransform);
             if (waveIcon == null)
             {
-                Debug.LogError("Wave Icon is null. Check ProjectSetting HUD UI.");
+                Debug.LogError("Wave Icon is null. Check HUDWaveIconAddress in ProjectSetting.csv.");
                 return;
             }
 

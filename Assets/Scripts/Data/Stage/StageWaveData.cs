@@ -1,10 +1,7 @@
 using System.Collections.Generic;
-using UnityEngine;
 
-[CreateAssetMenu(fileName = "StageData", menuName = "ScriptableObject/Stage/StageData", order = 1)]
-public class StageWaveData : ScriptableObject
+public class StageWaveData
 {
-    [Header("Stage Wave Default Data")]
     public byte WaveIndex = 0;
-    public List<MonsterSpawnData> MonsterSpawnDataList = new List<MonsterSpawnData>();
+    public List<MonsterSpawnData> MonsterSpawnDataList = new();
 }

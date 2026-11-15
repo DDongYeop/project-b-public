@@ -1,0 +1,2 @@
+Id,Name,PrefabAddress,MaxHP,Attack,Defense
+1,Player,Assets/Assets/Prefab/Entity/Player.prefab,100,10,5

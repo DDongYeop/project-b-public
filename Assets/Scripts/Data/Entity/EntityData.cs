@@ -1,10 +1,8 @@
-using UnityEngine;
-
-[CreateAssetMenu(fileName = "EntityData", menuName = "ScriptableObject/Stage/EntityData", order = 2)]
-public class EntityData : ScriptableObject
+public class EntityData
 {
-    public EntityBaseFSM EntityBaseFSM = null;
+    public int Id;
+    public string Name = string.Empty;
+    public string PrefabAddress = string.Empty;
 
-    [Header("Stat")]
     public EntityStatData BaseStat;
 }

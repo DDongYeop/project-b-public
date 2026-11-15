@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
-using Unity.VisualScripting;
 using UnityEngine;
 
 public partial class Stage : MonoBehaviour
@@ -24,7 +23,7 @@ public partial class Stage : MonoBehaviour
         this.currentStageData = stageData;
         SetWaveIndex(0);
 
-        SpawnPlatform();
+        await SpawnPlatform();
         await SpawnPlayer(stageData.PlayerPositionX);
         await SpawnEnemy();
     }
@@ -42,12 +41,12 @@ public partial class Stage : MonoBehaviour
         ReleaseMonster();
         ReleasePlatform();
 
-        Destroy(gameObject);
+        GameManager.Instance.Resource.ReleaseInstance(gameObject);
     }
 
-    private void SpawnPlatform()
+    private async UniTask SpawnPlatform()
     {
-        if (currentStageData == null || currentStageData.PlatformPrefab == null)
+        if (currentStageData == null || string.IsNullOrEmpty(currentStageData.PlatformPrefabAddress))
         {
             Debug.LogError("Stage Platform Data is null.");
             return;
@@ -56,7 +55,10 @@ public partial class Stage : MonoBehaviour
         ReleasePlatform();
         foreach (var platformSpawnData in currentStageData.PlatformSpawnDataList)
         {
-            var platform = Instantiate(currentStageData.PlatformPrefab, platformBaseTransform);
+            var platform = await GameManager.Instance.Resource.InstantiateAsync<Platform>(currentStageData.PlatformPrefabAddress, platformBaseTransform);
+            if (platform == null)
+                return;
+
             platform.transform.localPosition = platformSpawnData.Position;
             platform.InitializePlatform(platformSpawnData.PlatformIndex);
             platformList.Add(platform);
@@ -65,12 +67,10 @@ public partial class Stage : MonoBehaviour
 
     private void ReleasePlatform()
     {
-        if (platformList.IsUnityNull())
-            return;
-
         foreach (var platform in platformList)
         {
-            Destroy(platform.gameObject);
+            if (platform != null)
+                GameManager.Instance.Resource.ReleaseInstance(platform.gameObject);
         }
 
         platformList.Clear();
@@ -85,41 +85,52 @@ public partial class Stage : MonoBehaviour
             return;
         }
 
-        var playerKey = projectSettingData.DefaultPlayerDataGuid;
-        var (playerData, handle) = await GameManager.Instance.Resource.LoadByGuidAsync<EntityData>(playerKey);
-        if (playerData == null || playerData.EntityBaseFSM == null)
+        var playerEntityId = projectSettingData.DefaultPlayerEntityId;
+        if (GameManager.Instance.Table.TryGetEntity(playerEntityId, out var playerData) is false)
         {
-            Debug.LogError($"Player EntityData is null. guid={playerKey}");
-            GameManager.Instance.Resource.Release(handle);
+            Debug.LogError($"Player EntityData is null. EntityId={playerEntityId}");
             return;
         }
 
-        playerFSM = Instantiate(playerData.EntityBaseFSM, entitySpawnBaseTransform);
-        playerFSM.InitializeStat(playerData.BaseStat);
-        GameManager.Instance.Resource.Release(handle);
-        SetEntityPosition(playerFSM, playerSpawnPositionX);
+        playerFSM = await SpawnEntity(playerData, playerSpawnPositionX);
     }
 
     private async UniTask SpawnEnemy()
     {
         if (TryGetStageWaveData(out var stageWaveData) is false)
         {
-            Debug.LogError("Project Setting Data is null.");
+            Debug.LogError($"Stage Wave Data is null. waveIndex={waveIndex}");
             return;
         }
         
         ReleaseMonster();
         foreach (var monsterSpawnData in stageWaveData.MonsterSpawnDataList)
         {
-            if (monsterSpawnData.EntityData == null || monsterSpawnData.EntityData.EntityBaseFSM == null)
+            if (GameManager.Instance.Table.TryGetEntity(monsterSpawnData.EntityId, out var entityData) is false)
+            {
+                Debug.LogError($"Monster EntityData is null. EntityId={monsterSpawnData.EntityId}");
                 continue;
+            }
 
-            var enemyFSM = Instantiate(monsterSpawnData.EntityData.EntityBaseFSM, entitySpawnBaseTransform);
-            enemyFSM.InitializeStat(monsterSpawnData.EntityData.BaseStat);
-            SetEntityPosition(enemyFSM, monsterSpawnData.PositionX);
-            enemyFSMList.Add(enemyFSM);
+            var enemyFSM = await SpawnEntity(entityData, monsterSpawnData.PositionX);
+            if (enemyFSM != null)
+                enemyFSMList.Add(enemyFSM);
         }
-    } 
+    }
+
+    private async UniTask<EntityBaseFSM> SpawnEntity(EntityData entityData, int positionX)
+    {
+        var entityFSM = await GameManager.Instance.Resource.InstantiateAsync<EntityBaseFSM>(entityData.PrefabAddress, entitySpawnBaseTransform);
+        if (entityFSM == null)
+        {
+            Debug.LogError($"Entity prefab is null. EntityId={entityData.Id}, address={entityData.PrefabAddress}");
+            return null;
+        }
+
+        entityFSM.Initialize(entityData.BaseStat);
+        SetEntityPosition(entityFSM, positionX);
+        return entityFSM;
+    }
 
     private bool TryGetStageWaveData(out StageWaveData stageWaveData)
     {
@@ -160,12 +171,10 @@ public partial class Stage : MonoBehaviour
 
     private void ReleaseMonster()
     {
-        if (enemyFSMList.IsUnityNull())
-            return;
-
         foreach (var enemyFSM in enemyFSMList)
         {
-            Destroy(enemyFSM.gameObject);
+            if (enemyFSM != null)
+                GameManager.Instance.Resource.ReleaseInstance(enemyFSM.gameObject);
         }
         
         enemyFSMList.Clear();

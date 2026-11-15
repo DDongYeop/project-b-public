@@ -1,20 +1,16 @@
 using System.Collections.Generic;
-using UnityEngine;
 
-[CreateAssetMenu(fileName = "StageData", menuName = "ScriptableObject/Stage/StageData", order = 0)]
-public class StageData : ScriptableObject 
+public class StageData
 {
-    [Header("Stage")]
-    public Stage StagePrefab = null;
-
-    [Header("Stage Data")]
+    public int Id;
+    public string Name = string.Empty;
     public StageType StageType = StageType.None;
-    public List<StageWaveData> StageWaveDataList = new List<StageWaveData>();
 
-    [Header("Stage Platform Data")]
-    public Platform PlatformPrefab = null;
-    public List<PlatformSpawnData> PlatformSpawnDataList = new List<PlatformSpawnData>();
+    public string StagePrefabAddress = string.Empty;
+    public string PlatformPrefabAddress = string.Empty;
 
-    [Header("Stage Player Data")]
     public int PlayerPositionX = 0;
+
+    public List<StageWaveData> StageWaveDataList = new();
+    public List<PlatformSpawnData> PlatformSpawnDataList = new();
 }

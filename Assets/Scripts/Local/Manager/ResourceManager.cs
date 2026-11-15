@@ -1,3 +1,4 @@
+using System.IO;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
@@ -16,6 +17,50 @@ public class ResourceManager : IManager
         }
 
         return templete;
+    }
+
+    public async UniTask<T> InstantiateAsync<T>(string key, Transform parent = null) where T : Component
+    {
+        if (string.IsNullOrEmpty(key))
+        {
+            Debug.LogError($"[ResourceManager] InstantiateAsync failed. key is null or empty. Type={typeof(T).Name}");
+            return default;
+        }
+
+        var obj = await Addressables.InstantiateAsync(key, parent);
+        if (obj == null)
+        {
+            Debug.LogError($"[ResourceManager] InstantiateAsync failed. key={key}");
+            return default;
+        }
+
+        if (obj.TryGetComponent(out T component) is false)
+        {
+            Debug.LogError($"[ResourceManager] {typeof(T).Name} not found on \"{key}\".");
+            Addressables.ReleaseInstance(obj);
+            return default;
+        }
+
+        return component;
+    }
+
+    /// <summary>
+    /// CSV(TextAsset)를 동기로 읽어 파싱한다. 텍스트를 꺼낸 뒤 핸들은 바로 해제한다.
+    /// </summary>
+    public CsvTable LoadCsv(string key)
+    {
+        var handle = Addressables.LoadAssetAsync<TextAsset>(key);
+        var textAsset = handle.WaitForCompletion();
+
+        if (handle.Status != AsyncOperationStatus.Succeeded || textAsset == null)
+        {
+            Addressables.Release(handle);
+            return null;
+        }
+
+        var table = CsvTable.Parse(Path.GetFileNameWithoutExtension(key), textAsset.text);
+        Addressables.Release(handle);
+        return table;
     }
 
     public async UniTask<T> InstantiateUIByGuidAsync<T>(string guid, Transform parent = null)

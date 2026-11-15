@@ -19,10 +19,10 @@ public class StageManager : IManager
 
     public void Start()
     {
-        StartDefaultStage().Forget();
+        StartDefaultStage();
     }
 
-    private async UniTaskVoid StartDefaultStage()
+    private void StartDefaultStage()
     {
         if (GameManager.Instance.ProjectSetting.TryGetData(out var projectSettingData) is false)
         {
@@ -30,27 +30,20 @@ public class StageManager : IManager
             return;
         }
 
-        var guid = projectSettingData.DefaultStageDataGuid;
-        if (string.IsNullOrEmpty(guid))
+        var stageId = projectSettingData.DefaultStageId;
+        if (GameManager.Instance.Table.TryGetStage(stageId, out var stageData) is false)
         {
-            Debug.LogError("Default Stage Data Guid is empty. Check ProjectSetting.");
+            Debug.LogError($"Default Stage Data not found. StageId: {stageId}. Check ProjectSetting.csv / Stage.csv.");
             return;
         }
 
-        var (stageData, _) = await GameManager.Instance.Resource.LoadByGuidAsync<StageData>(guid);
-        if (stageData == null)
-        {
-            Debug.LogError($"Default Stage Data not found. Guid: {guid}");
-            return;
-        }
-
-        StartStage(stageData);
+        StartStage(stageData).Forget();
     }
 
-    public void StartStage(StageData stageData)
+    public async UniTask StartStage(StageData stageData)
     {
         ReleaseStage();
-        InstantiateStage(stageData);
+        await InstantiateStage(stageData);
     }
     
     private void ReleaseStage()
@@ -62,18 +55,18 @@ public class StageManager : IManager
         stage = null;
     }
     
-    private void InstantiateStage(StageData stageData)
+    private async UniTask InstantiateStage(StageData stageData)
     {
-        stage = GameObject.Instantiate(stageData.StagePrefab);
+        stage = await GameManager.Instance.Resource.InstantiateAsync<Stage>(stageData.StagePrefabAddress);
         
         if (stage == null)
         {
-            Debug.LogError($"StageData \"{stageData.name}\" is StagePrefab is null");
+            Debug.LogError($"StageData \"{stageData.Name}\" StagePrefab is null. address={stageData.StagePrefabAddress}");
             return;
         }
 
         OnStageChanged?.Invoke(stageData);
-        stage.InitializeStage(stageData).Forget();
+        await stage.InitializeStage(stageData);
     }
 
     public void NotifyWaveChanged(byte waveIndex)
