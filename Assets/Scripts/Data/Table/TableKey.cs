@@ -6,7 +6,9 @@ public static class TableKey
     private const string Root = "Assets/Data/Table/";
 
     public const string ProjectSetting = Root + "ProjectSetting.csv";
+    public const string Status = Root + "Status.csv";
     public const string Entity = Root + "Entity.csv";
+    public const string EntityStat = Root + "EntityStat.csv";
     public const string Stage = Root + "Stage.csv";
     public const string StagePlatform = Root + "StagePlatform.csv";
     public const string StageWave = Root + "StageWave.csv";

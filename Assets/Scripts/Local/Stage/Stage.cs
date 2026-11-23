@@ -112,13 +112,16 @@ public partial class Stage : MonoBehaviour
                 continue;
             }
 
-            var enemyFSM = await SpawnEntity(entityData, monsterSpawnData.PositionX);
+            var enemyFSM = await SpawnEntity(entityData, monsterSpawnData.PositionX, GetStagePowerModifiers());
             if (enemyFSM != null)
                 enemyFSMList.Add(enemyFSM);
         }
     }
 
-    private async UniTask<EntityBaseFSM> SpawnEntity(EntityData entityData, int positionX)
+    /// <summary>
+    /// 스탯 적용 순서: 엔티티 기본 스탯 → 추가 스탯(StagePower 등) → HP를 가득 채움.
+    /// </summary>
+    private async UniTask<EntityBaseFSM> SpawnEntity(EntityData entityData, int positionX, IEnumerable<StatModifier> extraModifiers = null)
     {
         var entityFSM = await GameManager.Instance.Resource.InstantiateAsync<EntityBaseFSM>(entityData.PrefabAddress, entitySpawnBaseTransform);
         if (entityFSM == null)
@@ -128,8 +131,24 @@ public partial class Stage : MonoBehaviour
         }
 
         entityFSM.Initialize(entityData.BaseStat);
+        if (extraModifiers != null)
+        {
+            entityFSM.Stats.AddModifiers(extraModifiers);
+            entityFSM.Stats.FillHP();
+        }
+
         SetEntityPosition(entityFSM, positionX);
         return entityFSM;
+    }
+
+    private IEnumerable<StatModifier> GetStagePowerModifiers()
+    {
+        if (currentStageData == null)
+            yield break;
+
+        yield return new StatModifier(StatType.MaxHP, StatStage.Final, StatSource.StagePower, currentStageData.MonsterHPRate - 1f);
+        yield return new StatModifier(StatType.Attack, StatStage.Final, StatSource.StagePower, currentStageData.MonsterAttackRate - 1f);
+        yield return new StatModifier(StatType.Defense, StatStage.Final, StatSource.StagePower, currentStageData.MonsterDefenseRate - 1f);
     }
 
     private bool TryGetStageWaveData(out StageWaveData stageWaveData)

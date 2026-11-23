@@ -1,0 +1,4 @@
+EntityId,StatType,Value
+1,MaxHP,100
+1,Attack,10
+1,Defense,5

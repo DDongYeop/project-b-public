@@ -1,2 +1,2 @@
-Id,Name,StageType,StagePrefabAddress,PlatformPrefabAddress,PlayerPositionX
-1,Stage01,Adventure,Assets/Assets/Prefab/Stage/Stage.prefab,Assets/Assets/Prefab/Stage/Platform.prefab,0
+Id,Name,StageType,StagePrefabAddress,PlatformPrefabAddress,PlayerPositionX,MonsterHPRate,MonsterAttackRate,MonsterDefenseRate
+1,Stage01,Adventure,Assets/Assets/Prefab/Stage/Stage.prefab,Assets/Assets/Prefab/Stage/Platform.prefab,0,1,1,1

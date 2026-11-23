@@ -1,0 +1,31 @@
+StatType,DefaultValue,Min,Max,Description
+MaxHP,0,1,,최대 HP
+Attack,0,0,,공격력
+Defense,0,0,,방어력
+AttackSpeed,1,0.1,5,공격 속도 배율
+MoveSpeed,1,0.1,5,이동 속도 배율
+CoolDownSpeed,1,0.1,5,쿨타임 감소 속도 배율
+CritRate,0,0,1,평타·콤보·반격 치명타 확률
+SkillCritRate,0,0,1,스킬 치명타 확률
+ComboRate,0,0,1,콤보 확률 (평타)
+CounterRate,0,0,1,반격 확률 (평타를 맞았을 때)
+StunRate,0,0,1,스턴 확률 (평타)
+StunResist,0,0,1,스턴 저항 확률
+Miss,0,0,1,회피 확률 (평타만)
+MissResist,0,0,1,상대 회피 무시 확률
+NormalDMG,1,0,,평타 피해 배율
+SkillDMG,1,0,,스킬 피해 배율
+ComboDMG,1,0,,콤보 피해 배율
+CounterDMG,1,0,,반격 피해 배율
+CritDMG,1.5,1,,치명타 피해 배율 (평타·콤보·반격)
+SkillCritDMG,1.5,1,,스킬 치명타 피해 배율
+BossDMG,0,0,,보스에게 주는 피해 증가 (0.1 = +10%)
+NormalDMGResist,0,0,0.9,평타 피해 저항
+SkillDMGResist,0,0,0.9,스킬 피해 저항
+ComboDMGResist,0,0,0.9,콤보 피해 저항
+CounterDMGResist,0,0,0.9,반격 피해 저항
+CritDMGResist,0,0,,치명타 피해 저항 (치명 배율을 1+값으로 나눔)
+BossDMGResist,0,0,0.9,보스에게 받는 피해 감소
+AllDMGResist,0,0,0.9,모든 피해 감소
+Recovery,0,0,,초당 HP 회복량
+HealRate,1,0,,받는 회복량 배율

@@ -4,5 +4,5 @@ public class EntityData
     public string Name = string.Empty;
     public string PrefabAddress = string.Empty;
 
-    public EntityStatData BaseStat;
+    public EntityStatData BaseStat = new();
 }

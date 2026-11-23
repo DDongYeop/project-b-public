@@ -3,17 +3,20 @@ using UnityEngine;
 
 public class TableManager : IManager
 {
+    private readonly Dictionary<StatType, StatDefinition> statDefinitionDict = new();
     private readonly Dictionary<int, EntityData> entityDict = new();
     private readonly Dictionary<int, StageData> stageDict = new();
 
     public void Awake()
     {
+        LoadStatusTable();
         LoadEntityTable();
         LoadStageTable();
     }
 
     public void OnDestory()
     {
+        statDefinitionDict.Clear();
         entityDict.Clear();
         stageDict.Clear();
     }
@@ -22,15 +25,48 @@ public class TableManager : IManager
     {
     }
 
+    public bool TryGetStatDefinition(StatType type, out StatDefinition definition) => statDefinitionDict.TryGetValue(type, out definition);
+
     public bool TryGetEntity(int id, out EntityData entityData) => entityDict.TryGetValue(id, out entityData);
 
     public bool TryGetStage(int id, out StageData stageData) => stageDict.TryGetValue(id, out stageData);
 
-    // Entity.csv: Id,Name,PrefabAddress,MaxHP,Attack,Defense
+    // Status.csv: StatType,DefaultValue,Min,Max,Description  (Min/Max가 비어 있으면 제한 없음)
+    private void LoadStatusTable()
+    {
+        statDefinitionDict.Clear();
+
+        var table = Load(TableKey.Status);
+        if (table == null)
+            return;
+
+        foreach (var row in table.Rows)
+        {
+            var statType = row.GetEnum("StatType", StatType.None);
+            if (statType == StatType.None)
+            {
+                Debug.LogError($"[CSV] {table.Name} line {row.Line}: invalid StatType.");
+                continue;
+            }
+
+            var definition = new StatDefinition
+            {
+                StatType = statType,
+                DefaultValue = row.GetFloat("DefaultValue"),
+                Min = row.GetFloat("Min", float.NegativeInfinity),
+                Max = row.GetFloat("Max", float.PositiveInfinity),
+            };
+
+            if (statDefinitionDict.TryAdd(statType, definition) is false)
+                Debug.LogError($"[CSV] {table.Name} line {row.Line}: duplicate StatType {statType}.");
+        }
+    }
+
     private void LoadEntityTable()
     {
         entityDict.Clear();
 
+        // Entity.csv: Id,Name,PrefabAddress
         var table = Load(TableKey.Entity);
         if (table == null)
             return;
@@ -42,16 +78,35 @@ public class TableManager : IManager
                 Id = row.GetInt("Id"),
                 Name = row.GetString("Name"),
                 PrefabAddress = row.GetString("PrefabAddress"),
-                BaseStat = new EntityStatData
-                {
-                    MaxHP = row.GetFloat("MaxHP"),
-                    Attack = row.GetFloat("Attack"),
-                    Defense = row.GetFloat("Defense"),
-                },
             };
 
             if (entityDict.TryAdd(entityData.Id, entityData) is false)
                 Debug.LogError($"[CSV] {table.Name} line {row.Line}: duplicate Id {entityData.Id}.");
+        }
+
+        // EntityStat.csv: EntityId,StatType,Value  (없는 스탯은 Status.csv의 DefaultValue)
+        var statTable = Load(TableKey.EntityStat);
+        if (statTable == null)
+            return;
+
+        foreach (var row in statTable.Rows)
+        {
+            var entityId = row.GetInt("EntityId");
+            if (entityDict.TryGetValue(entityId, out var entityData) is false)
+            {
+                Debug.LogError($"[CSV] {statTable.Name} line {row.Line}: EntityId {entityId} is not in Entity.");
+                continue;
+            }
+
+            var statType = row.GetEnum("StatType", StatType.None);
+            if (statType == StatType.None)
+            {
+                Debug.LogError($"[CSV] {statTable.Name} line {row.Line}: invalid StatType.");
+                continue;
+            }
+
+            if (entityData.BaseStat.Values.TryAdd(statType, row.GetFloat("Value")) is false)
+                Debug.LogError($"[CSV] {statTable.Name} line {row.Line}: duplicate {statType} for EntityId {entityId}.");
         }
     }
 
@@ -59,7 +114,7 @@ public class TableManager : IManager
     {
         stageDict.Clear();
 
-        // Stage.csv: Id,Name,StageType,StagePrefabAddress,PlatformPrefabAddress,PlayerPositionX
+        // Stage.csv: Id,Name,StageType,StagePrefabAddress,PlatformPrefabAddress,PlayerPositionX,MonsterHPRate,MonsterAttackRate,MonsterDefenseRate
         var stageTable = Load(TableKey.Stage);
         if (stageTable == null)
             return;
@@ -74,6 +129,9 @@ public class TableManager : IManager
                 StagePrefabAddress = row.GetString("StagePrefabAddress"),
                 PlatformPrefabAddress = row.GetString("PlatformPrefabAddress"),
                 PlayerPositionX = row.GetInt("PlayerPositionX"),
+                MonsterHPRate = row.GetFloat("MonsterHPRate", 1f),
+                MonsterAttackRate = row.GetFloat("MonsterAttackRate", 1f),
+                MonsterDefenseRate = row.GetFloat("MonsterDefenseRate", 1f),
             };
 
             if (stageDict.TryAdd(stageData.Id, stageData) is false)
