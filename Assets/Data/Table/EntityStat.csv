@@ -2,3 +2,6 @@ EntityId,StatType,Value
 1,MaxHP,100
 1,Attack,10
 1,Defense,5
+2,MaxHP,30
+2,Attack,6
+2,Defense,2

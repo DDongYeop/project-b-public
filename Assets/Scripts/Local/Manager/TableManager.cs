@@ -4,19 +4,29 @@ using UnityEngine;
 public class TableManager : IManager
 {
     private readonly Dictionary<StatType, StatDefinition> statDefinitionDict = new();
+    private readonly Dictionary<int, SkillInstantEffectData> instantEffectDict = new();
+    private readonly Dictionary<int, SkillStatChangeEffectData> statChangeEffectDict = new();
+    private readonly Dictionary<int, SkillData> skillDict = new();
     private readonly Dictionary<int, EntityData> entityDict = new();
     private readonly Dictionary<int, StageData> stageDict = new();
 
     public void Awake()
     {
+        // 순서 중요: 뒤 테이블이 앞 테이블의 Id를 검사한다.
         LoadStatusTable();
+        LoadSkillEffectTable();
+        LoadSkillTable();
         LoadEntityTable();
+        LoadEntitySkillTable();
         LoadStageTable();
     }
 
     public void OnDestory()
     {
         statDefinitionDict.Clear();
+        instantEffectDict.Clear();
+        statChangeEffectDict.Clear();
+        skillDict.Clear();
         entityDict.Clear();
         stageDict.Clear();
     }
@@ -26,6 +36,8 @@ public class TableManager : IManager
     }
 
     public bool TryGetStatDefinition(StatType type, out StatDefinition definition) => statDefinitionDict.TryGetValue(type, out definition);
+
+    public bool TryGetSkill(int id, out SkillData skillData) => skillDict.TryGetValue(id, out skillData);
 
     public bool TryGetEntity(int id, out EntityData entityData) => entityDict.TryGetValue(id, out entityData);
 
@@ -107,6 +119,179 @@ public class TableManager : IManager
 
             if (entityData.BaseStat.Values.TryAdd(statType, row.GetFloat("Value")) is false)
                 Debug.LogError($"[CSV] {statTable.Name} line {row.Line}: duplicate {statType} for EntityId {entityId}.");
+        }
+    }
+
+    // EntitySkill.csv: EntityId,SkillId  (액티브 스킬은 줄 순서대로 우선순위)
+    private void LoadEntitySkillTable()
+    {
+        var table = Load(TableKey.EntitySkill);
+        if (table == null)
+            return;
+
+        foreach (var row in table.Rows)
+        {
+            var entityId = row.GetInt("EntityId");
+            if (entityDict.TryGetValue(entityId, out var entityData) is false)
+            {
+                Debug.LogError($"[CSV] {table.Name} line {row.Line}: EntityId {entityId} is not in Entity.");
+                continue;
+            }
+
+            var skillId = row.GetInt("SkillId");
+            if (skillDict.ContainsKey(skillId) is false)
+            {
+                Debug.LogError($"[CSV] {table.Name} line {row.Line}: SkillId {skillId} is not in Skill.");
+                continue;
+            }
+
+            entityData.SkillIdList.Add(skillId);
+        }
+    }
+
+    private void LoadSkillEffectTable()
+    {
+        instantEffectDict.Clear();
+        statChangeEffectDict.Clear();
+
+        // SkillInstantEffect.csv: Id,EffectType,DamageType,Target,Area,Value
+        var instantTable = Load(TableKey.SkillInstantEffect);
+        if (instantTable != null)
+        {
+            foreach (var row in instantTable.Rows)
+            {
+                var data = new SkillInstantEffectData
+                {
+                    Id = row.GetInt("Id"),
+                    EffectType = row.GetEnum("EffectType", InstantEffectType.None),
+                    DamageType = row.GetEnum("DamageType", DamageType.Normal),
+                    Target = row.GetEnum("Target", SkillTargetType.None),
+                    Area = row.GetInt("Area"),
+                    Value = row.GetFloat("Value"),
+                };
+
+                if (data.EffectType == InstantEffectType.None || data.Target == SkillTargetType.None)
+                {
+                    Debug.LogError($"[CSV] {instantTable.Name} line {row.Line}: invalid EffectType or Target.");
+                    continue;
+                }
+
+                if (instantEffectDict.TryAdd(data.Id, data) is false)
+                    Debug.LogError($"[CSV] {instantTable.Name} line {row.Line}: duplicate Id {data.Id}.");
+            }
+        }
+
+        // SkillStatChangeEffect.csv: Id,Target,Area,StatType,StatStage,Value,Duration  (Duration 0 = 해제될 때까지)
+        var statChangeTable = Load(TableKey.SkillStatChangeEffect);
+        if (statChangeTable != null)
+        {
+            foreach (var row in statChangeTable.Rows)
+            {
+                var data = new SkillStatChangeEffectData
+                {
+                    Id = row.GetInt("Id"),
+                    Target = row.GetEnum("Target", SkillTargetType.None),
+                    Area = row.GetInt("Area"),
+                    StatType = row.GetEnum("StatType", StatType.None),
+                    StatStage = row.GetEnum("StatStage", StatStage.Base),
+                    Value = row.GetFloat("Value"),
+                    Duration = row.GetFloat("Duration"),
+                };
+
+                if (data.Target == SkillTargetType.None || data.StatType == StatType.None)
+                {
+                    Debug.LogError($"[CSV] {statChangeTable.Name} line {row.Line}: invalid Target or StatType.");
+                    continue;
+                }
+
+                if (statChangeEffectDict.TryAdd(data.Id, data) is false)
+                    Debug.LogError($"[CSV] {statChangeTable.Name} line {row.Line}: duplicate Id {data.Id}.");
+            }
+        }
+    }
+
+    private void LoadSkillTable()
+    {
+        skillDict.Clear();
+
+        // Skill.csv: Id,Name,SkillType,CoolTime,Range,EnterDelay
+        var skillTable = Load(TableKey.Skill);
+        if (skillTable == null)
+            return;
+
+        foreach (var row in skillTable.Rows)
+        {
+            var skillData = new SkillData
+            {
+                Id = row.GetInt("Id"),
+                Name = row.GetString("Name"),
+                SkillType = row.GetEnum("SkillType", SkillType.None),
+                CoolTime = row.GetFloat("CoolTime"),
+                Range = row.GetInt("Range"),
+                EnterDelay = row.GetFloat("EnterDelay"),
+            };
+
+            if (skillData.SkillType == SkillType.None)
+            {
+                Debug.LogError($"[CSV] {skillTable.Name} line {row.Line}: invalid SkillType.");
+                continue;
+            }
+
+            if (skillDict.TryAdd(skillData.Id, skillData) is false)
+                Debug.LogError($"[CSV] {skillTable.Name} line {row.Line}: duplicate Id {skillData.Id}.");
+        }
+
+        // SkillFlow.csv: SkillId,Step,TaskType,EffectId,Delay
+        var flowTable = Load(TableKey.SkillFlow);
+        if (flowTable == null)
+            return;
+
+        foreach (var row in flowTable.Rows)
+        {
+            var skillId = row.GetInt("SkillId");
+            if (skillDict.TryGetValue(skillId, out var skillData) is false)
+            {
+                Debug.LogError($"[CSV] {flowTable.Name} line {row.Line}: SkillId {skillId} is not in Skill.");
+                continue;
+            }
+
+            var step = new SkillFlowStepData
+            {
+                Step = row.GetInt("Step"),
+                TaskType = row.GetEnum("TaskType", SkillTaskType.None),
+                EffectId = row.GetInt("EffectId"),
+                Delay = row.GetFloat("Delay"),
+            };
+
+            if (TryLinkEffect(step) is false)
+            {
+                Debug.LogError($"[CSV] {flowTable.Name} line {row.Line}: invalid TaskType {step.TaskType} or EffectId {step.EffectId}.");
+                continue;
+            }
+
+            skillData.FlowSteps.Add(step);
+        }
+
+        foreach (var skillData in skillDict.Values)
+        {
+            skillData.FlowSteps.Sort((a, b) => a.Step.CompareTo(b.Step));
+            if (skillData.FlowSteps.Count == 0)
+                Debug.LogWarning($"[CSV] Skill {skillData.Id} has no SkillFlow.");
+        }
+    }
+
+    private bool TryLinkEffect(SkillFlowStepData step)
+    {
+        switch (step.TaskType)
+        {
+            case SkillTaskType.Instant:
+                return instantEffectDict.TryGetValue(step.EffectId, out step.InstantEffect);
+            case SkillTaskType.StatChange:
+                return statChangeEffectDict.TryGetValue(step.EffectId, out step.StatChangeEffect);
+            case SkillTaskType.Delay:
+                return true;
+            default:
+                return false;
         }
     }
 

@@ -1,0 +1,5 @@
+Id,Name,SkillType,CoolTime,Range,EnterDelay
+1,평타,Normal,1,2,0
+2,강타,Active,5,1,0.2
+3,전투 함성,Passive,0,0,0
+4,슬라임 몸통박치기,Normal,1.5,2,0

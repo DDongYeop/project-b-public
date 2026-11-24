@@ -1,0 +1,7 @@
+SkillId,Step,TaskType,EffectId,Delay
+1,0,Instant,1,
+2,0,Instant,2,
+2,1,Delay,,0.3
+2,2,Instant,2,
+3,0,StatChange,1,
+4,0,Instant,1,

@@ -1,0 +1,3 @@
+Id,EffectType,DamageType,Target,Area,Value
+1,Damage,Normal,FrontEnemy,0,1
+2,Damage,Skill,FrontEnemy,1,1.2

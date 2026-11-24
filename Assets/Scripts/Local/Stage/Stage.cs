@@ -9,6 +9,7 @@ public partial class Stage : MonoBehaviour
 
     private EntityBaseFSM playerFSM = null;
     private List<EntityBaseFSM> enemyFSMList = new();
+    private readonly BattleContext battleContext = new();
 
     private byte waveIndex = 0;
     public byte WaveIndex => waveIndex;
@@ -26,6 +27,33 @@ public partial class Stage : MonoBehaviour
         await SpawnPlatform();
         await SpawnPlayer(stageData.PlayerPositionX);
         await SpawnEnemy();
+
+        StartBattle();
+    }
+
+    /// <summary>모든 엔티티가 배치된 뒤 한 번에 전투를 시작한다.</summary>
+    private void StartBattle()
+    {
+        if (playerFSM != null)
+            playerFSM.StartBattle(battleContext);
+
+        foreach (var enemyFSM in enemyFSMList)
+        {
+            if (enemyFSM != null)
+                enemyFSM.StartBattle(battleContext);
+        }
+    }
+
+    private void OnEntityDead(EntityBaseFSM entity)
+    {
+        if (battleContext.IsAllDead(entity.Team) is false)
+            return;
+
+        // @Todo: 다음 웨이브 / 보스 / 승리·패배 처리
+        if (entity.Team == Team.Enemy)
+            Debug.Log($"[Battle] Wave {waveIndex} clear");
+        else
+            Debug.Log("[Battle] Player defeated");
     }
 
     private void SetWaveIndex(byte newWaveIndex)
@@ -92,7 +120,7 @@ public partial class Stage : MonoBehaviour
             return;
         }
 
-        playerFSM = await SpawnEntity(playerData, playerSpawnPositionX);
+        playerFSM = await SpawnEntity(playerData, playerSpawnPositionX, Team.Player);
     }
 
     private async UniTask SpawnEnemy()
@@ -112,7 +140,7 @@ public partial class Stage : MonoBehaviour
                 continue;
             }
 
-            var enemyFSM = await SpawnEntity(entityData, monsterSpawnData.PositionX, GetStagePowerModifiers());
+            var enemyFSM = await SpawnEntity(entityData, monsterSpawnData.PositionX, Team.Enemy, GetStagePowerModifiers());
             if (enemyFSM != null)
                 enemyFSMList.Add(enemyFSM);
         }
@@ -120,8 +148,9 @@ public partial class Stage : MonoBehaviour
 
     /// <summary>
     /// 스탯 적용 순서: 엔티티 기본 스탯 → 추가 스탯(StagePower 등) → HP를 가득 채움.
+    /// 패시브 스킬은 StartBattle에서 걸린다.
     /// </summary>
-    private async UniTask<EntityBaseFSM> SpawnEntity(EntityData entityData, int positionX, IEnumerable<StatModifier> extraModifiers = null)
+    private async UniTask<EntityBaseFSM> SpawnEntity(EntityData entityData, int positionX, Team team, IEnumerable<StatModifier> extraModifiers = null)
     {
         var entityFSM = await GameManager.Instance.Resource.InstantiateAsync<EntityBaseFSM>(entityData.PrefabAddress, entitySpawnBaseTransform);
         if (entityFSM == null)
@@ -130,7 +159,7 @@ public partial class Stage : MonoBehaviour
             return null;
         }
 
-        entityFSM.Initialize(entityData.BaseStat);
+        entityFSM.Initialize(entityData, team);
         if (extraModifiers != null)
         {
             entityFSM.Stats.AddModifiers(extraModifiers);
@@ -138,6 +167,10 @@ public partial class Stage : MonoBehaviour
         }
 
         SetEntityPosition(entityFSM, positionX);
+        entityFSM.SetBlockIndex(positionX);
+
+        battleContext.Add(entityFSM);
+        entityFSM.OnDead += OnEntityDead;
         return entityFSM;
     }
 
@@ -184,6 +217,7 @@ public partial class Stage : MonoBehaviour
         if (playerFSM == null)
             return;
 
+        battleContext.Remove(playerFSM);
         GameManager.Instance.Resource.ReleaseInstance(playerFSM.gameObject);
         playerFSM = null;
     }
@@ -192,8 +226,11 @@ public partial class Stage : MonoBehaviour
     {
         foreach (var enemyFSM in enemyFSMList)
         {
-            if (enemyFSM != null)
-                GameManager.Instance.Resource.ReleaseInstance(enemyFSM.gameObject);
+            if (enemyFSM == null)
+                continue;
+
+            battleContext.Remove(enemyFSM);
+            GameManager.Instance.Resource.ReleaseInstance(enemyFSM.gameObject);
         }
         
         enemyFSMList.Clear();

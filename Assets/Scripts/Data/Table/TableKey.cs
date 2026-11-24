@@ -9,6 +9,11 @@ public static class TableKey
     public const string Status = Root + "Status.csv";
     public const string Entity = Root + "Entity.csv";
     public const string EntityStat = Root + "EntityStat.csv";
+    public const string EntitySkill = Root + "EntitySkill.csv";
+    public const string Skill = Root + "Skill.csv";
+    public const string SkillFlow = Root + "SkillFlow.csv";
+    public const string SkillInstantEffect = Root + "SkillInstantEffect.csv";
+    public const string SkillStatChangeEffect = Root + "SkillStatChangeEffect.csv";
     public const string Stage = Root + "Stage.csv";
     public const string StagePlatform = Root + "StagePlatform.csv";
     public const string StageWave = Root + "StageWave.csv";
