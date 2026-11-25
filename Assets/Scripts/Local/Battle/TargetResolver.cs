@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 대상 선정. ① Target으로 기준 대상 1명을 고르고 → ② Area(블럭 수) 안에 있는 기준 대상의 같은 편을 함께 고른다.
+/// 대상 선정. ① Target으로 기준 대상 1명을 고르고 → ② 사거리(range) 밖이면 빗나감 → ③ Area(블럭 수) 안에 있는 기준 대상의 같은 편을 함께 고른다.
 /// </summary>
 public static class TargetResolver
 {
@@ -16,8 +16,9 @@ public static class TargetResolver
         return nearest != null;
     }
 
+    /// <param name="range">스킬 사거리(블럭 수). 적 기준 대상이 이보다 멀면 아무도 맞지 않는다. 0이면 제한 없음.</param>
     /// <param name="result">결과를 담을 리스트. 먼저 비운다.</param>
-    public static void Resolve(EntityBaseFSM caster, SkillTargetType targetType, int area, List<EntityBaseFSM> result)
+    public static void Resolve(EntityBaseFSM caster, SkillTargetType targetType, int area, int range, List<EntityBaseFSM> result)
     {
         result.Clear();
         if (caster == null || caster.Context == null)
@@ -46,6 +47,9 @@ public static class TargetResolver
         }
 
         if (primary == null)
+            return;
+
+        if (range > 0 && primary != caster && GetDistance(caster, primary) > range)
             return;
 
         if (area <= 0)

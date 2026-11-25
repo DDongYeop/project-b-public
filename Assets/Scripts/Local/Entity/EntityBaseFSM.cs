@@ -1,27 +1,35 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 public enum EntityState
 {
     None,
-    Idle,       // 쓸 수 있는 스킬을 기다리는 중
-    Attack,     // 스킬 실행 중
+    Idle,       // 자기 차례를 기다리는 중
+    Action,     // 스킬(카드) 실행 중
     Dead,
 }
 
+/// <summary>
+/// 전장의 캐릭터 하나. 턴제라 스스로 움직이지 않고, BattleController가 차례를 줄 때 행동한다.
+/// 플레이어는 카드(CardSkills)를 받아 실행하고, 몬스터는 DecideNextAction으로 다음 행동을 미리 정해 둔다.
+/// </summary>
 public class EntityBaseFSM : MonoBehaviour
 {
+    private const float MoveDuration = 0.2f;
+    private const float DeathHideDelay = 1f;
+
     private EntityData entityData = null;
     private EntityStats stats = null;
     private StatusEffectController statusEffect = null;
     private BattleContext context = null;
+    private EntityAnimator animator = null;
+    private CancellationTokenSource moveCancellation = null;
 
-    private Skill normalSkill = null;
-    private readonly List<Skill> activeSkillList = new();
+    private readonly List<Skill> cardSkillList = new();     // 패시브를 뺀 전부 (EntitySkill.csv 순서)
     private readonly List<Skill> passiveSkillList = new();
-    private Skill runningSkill = null;
 
     private EntityState state = EntityState.None;
 
@@ -33,14 +41,17 @@ public class EntityBaseFSM : MonoBehaviour
     public int BlockIndex { get; private set; }
     public EntityState State => state;
     public bool IsDead => state == EntityState.Dead;
-    public CancellationToken DestroyCancellationToken => destroyCancellationToken;
     public string DisplayName => entityData != null ? $"{entityData.Name}[{BlockIndex}]" : name;
+
+    /// <summary>플레이어 덱에 들어가는 카드 (패시브 제외)</summary>
+    public IReadOnlyList<Skill> CardSkills => cardSkillList;
+
+    /// <summary>몬스터가 다음 차례에 할 행동 (화면에 미리 보여주는 용도)</summary>
+    public Skill NextAction { get; private set; }
 
     public event Action<EntityBaseFSM> OnDead;
 
-    /// <summary>
-    /// 스탯과 스킬을 만든다. 전투는 StartBattle을 호출해야 시작된다.
-    /// </summary>
+    /// <summary>스탯과 스킬을 만든다. 전투는 StartBattle을 호출해야 시작된다.</summary>
     public void Initialize(EntityData data, Team team)
     {
         entityData = data;
@@ -49,6 +60,10 @@ public class EntityBaseFSM : MonoBehaviour
         stats = new EntityStats(data.BaseStat);
         statusEffect = new StatusEffectController(stats);
         CreateSkills(data.SkillIdList);
+
+        animator = new EntityAnimator(gameObject);
+        animator.SetFacing(BattleContext.GetForward(team));
+        animator.Play(PlayerState.IDLE);
 
         state = EntityState.Idle;
     }
@@ -59,8 +74,7 @@ public class EntityBaseFSM : MonoBehaviour
     }
 
     /// <summary>
-    /// 모든 엔티티가 배치된 뒤 Stage가 호출한다.
-    /// 패시브를 발동하고, 패시브로 늘어난 MaxHP까지 HP를 채운 뒤 Update에서 싸우기 시작한다.
+    /// 전투에 들어간다. 패시브를 발동하고, 패시브로 늘어난 MaxHP까지 HP를 채운다.
     /// </summary>
     public void StartBattle(BattleContext battleContext)
     {
@@ -69,55 +83,102 @@ public class EntityBaseFSM : MonoBehaviour
 
         context = battleContext;
 
+        // 패시브는 연출 지연이 없다는 전제로 이 호출 안에서 끝난다.
         foreach (var passive in passiveSkillList)
-            passive.Fire();
+            passive.Execute(destroyCancellationToken).Forget();
 
         stats.FillHP();
     }
 
-    private void Update()
+    /// <summary>스킬(카드) 하나를 끝까지 실행한다. 턴 진행은 BattleController가 한다.</summary>
+    public async UniTask ExecuteSkill(Skill skill)
     {
-        if (context == null || IsDead)
+        if (skill == null || IsDead)
             return;
 
-        float deltaTime = Time.deltaTime;
-        statusEffect.Tick(deltaTime);
+        state = EntityState.Action;
+        if (skill.Data.SkillType != SkillType.Move)
+            animator.Play(PlayerState.ATTACK);
 
-        normalSkill?.Tick(deltaTime);
-        foreach (var skill in activeSkillList)
-            skill.Tick(deltaTime);
+        await skill.Execute(destroyCancellationToken);
 
-        if (runningSkill != null)
+        if (IsDead is false)
         {
-            if (runningSkill.IsRunning)
-                return;
-
-            runningSkill = null;
             state = EntityState.Idle;
+            if (skill.Data.SkillType != SkillType.Move)
+                animator.Play(PlayerState.IDLE);
         }
-
-        var nextSkill = SelectSkill();
-        if (nextSkill == null)
-            return;
-
-        runningSkill = nextSkill;
-        state = EntityState.Attack;
-        nextSkill.Fire();
     }
 
-    /// <summary>액티브 스킬(EntitySkill.csv 순서)을 먼저 보고, 쓸 게 없으면 평타.</summary>
-    private Skill SelectSkill()
+    /// <summary>자기 턴이 끝날 때 BattleController가 호출한다. 쿨타임과 지속 효과가 1턴씩 줄어든다.</summary>
+    public void OnTurnEnd()
     {
-        foreach (var skill in activeSkillList)
+        if (IsDead)
+            return;
+
+        foreach (var skill in cardSkillList)
+            skill.OnTurnEnd();
+
+        statusEffect.OnTurnEnd();
+    }
+
+    /// <summary>
+    /// 몬스터 AI: 다음 행동을 정해 NextAction에 둔다.
+    /// 우선순위: 쓸 수 있는 Active(EntitySkill.csv 순서) → Normal → Move. 할 게 없으면 null(대기).
+    /// </summary>
+    public Skill DecideNextAction()
+    {
+        NextAction = FindUsable(SkillType.Active) ?? FindUsable(SkillType.Normal) ?? FindUsable(SkillType.Move);
+        return NextAction;
+    }
+
+    private Skill FindUsable(SkillType skillType)
+    {
+        foreach (var skill in cardSkillList)
         {
-            if (skill.IsReady && skill.CanUse())
+            if (skill.Data.SkillType == skillType && skill.IsReady && skill.CanUse())
                 return skill;
         }
 
-        if (normalSkill != null && normalSkill.IsReady && normalSkill.CanUse())
-            return normalSkill;
-
         return null;
+    }
+
+    /// <summary>블럭을 옮기고 그 발판 위치로 이동한다.</summary>
+    public void MoveTo(int blockIndex)
+    {
+        if (blockIndex == BlockIndex)
+            return;
+
+        Debug.Log($"[Battle] {DisplayName} → [{blockIndex}]");
+        BlockIndex = blockIndex;
+
+        if (context != null && context.TryGetBlockPosition(blockIndex, out var position))
+            MoveVisual(position).Forget();
+    }
+
+    /// <summary>블럭 판정은 이미 끝났고, 보이는 위치만 MoveDuration 동안 따라간다.</summary>
+    private async UniTaskVoid MoveVisual(Vector3 destination)
+    {
+        moveCancellation?.Cancel();
+        moveCancellation?.Dispose();
+        moveCancellation = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
+        var token = moveCancellation.Token;
+
+        animator.Play(PlayerState.MOVE);
+
+        var start = transform.position;
+        float elapsed = 0f;
+        while (elapsed < MoveDuration)
+        {
+            elapsed += Time.deltaTime;
+            transform.position = Vector3.Lerp(start, destination, Mathf.Clamp01(elapsed / MoveDuration));
+            if (await UniTask.Yield(PlayerLoopTiming.Update, token).SuppressCancellationThrow())
+                return;
+        }
+
+        transform.position = destination;
+        if (IsDead is false)
+            animator.Play(PlayerState.IDLE);
     }
 
     /// <summary>DamageFormula로 계산이 끝난 피해를 받는다.</summary>
@@ -138,6 +199,8 @@ public class EntityBaseFSM : MonoBehaviour
 
         if (stats.IsDead)
             Die();
+        else
+            animator.Play(PlayerState.DAMAGED);
     }
 
     private void Die()
@@ -146,22 +209,30 @@ public class EntityBaseFSM : MonoBehaviour
             return;
 
         state = EntityState.Dead;
-        runningSkill = null;
+        NextAction = null;
         statusEffect.Clear();
 
         Debug.Log($"[Battle] {DisplayName} dead");
         OnDead?.Invoke(this);
 
-        // @Todo: 사망 연출. 지금은 바로 숨긴다. (해제는 Stage가 한다)
+        animator.Play(PlayerState.DEATH);
+        HideAfterDeath().Forget();
+    }
+
+    /// <summary>사망 애니메이션을 보여준 뒤 숨긴다. (해제는 Stage가 한다)</summary>
+    private async UniTaskVoid HideAfterDeath()
+    {
+        if (await UniTask.Delay(TimeSpan.FromSeconds(DeathHideDelay), cancellationToken: destroyCancellationToken).SuppressCancellationThrow())
+            return;
+
         gameObject.SetActive(false);
     }
 
     private void CreateSkills(List<int> skillIdList)
     {
-        normalSkill = null;
-        activeSkillList.Clear();
+        cardSkillList.Clear();
         passiveSkillList.Clear();
-        runningSkill = null;
+        NextAction = null;
 
         foreach (var skillId in skillIdList)
         {
@@ -172,25 +243,18 @@ public class EntityBaseFSM : MonoBehaviour
             }
 
             var skill = new Skill(skillData, this);
-            switch (skillData.SkillType)
-            {
-                case SkillType.Normal:
-                    if (normalSkill != null)
-                        Debug.LogWarning($"Entity {entityData.Id} has multiple Normal skills. SkillId {skillId} replaces {normalSkill.Data.Id}.");
-                    normalSkill = skill;
-                    break;
-                case SkillType.Active:
-                    activeSkillList.Add(skill);
-                    break;
-                case SkillType.Passive:
-                    passiveSkillList.Add(skill);
-                    break;
-            }
+            if (skillData.SkillType == SkillType.Passive)
+                passiveSkillList.Add(skill);
+            else
+                cardSkillList.Add(skill);
         }
     }
 
     private void OnDestroy()
     {
         OnDead = null;
+        moveCancellation?.Cancel();
+        moveCancellation?.Dispose();
+        moveCancellation = null;
     }
 }

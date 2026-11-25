@@ -181,7 +181,7 @@ public class TableManager : IManager
             }
         }
 
-        // SkillStatChangeEffect.csv: Id,Target,Area,StatType,StatStage,Value,Duration  (Duration 0 = 해제될 때까지)
+        // SkillStatChangeEffect.csv: Id,Target,Area,StatType,StatStage,Value,Duration  (Duration은 턴 수, 0 = 해제될 때까지)
         var statChangeTable = Load(TableKey.SkillStatChangeEffect);
         if (statChangeTable != null)
         {
@@ -195,7 +195,7 @@ public class TableManager : IManager
                     StatType = row.GetEnum("StatType", StatType.None),
                     StatStage = row.GetEnum("StatStage", StatStage.Base),
                     Value = row.GetFloat("Value"),
-                    Duration = row.GetFloat("Duration"),
+                    Duration = row.GetInt("Duration"),
                 };
 
                 if (data.Target == SkillTargetType.None || data.StatType == StatType.None)
@@ -214,7 +214,7 @@ public class TableManager : IManager
     {
         skillDict.Clear();
 
-        // Skill.csv: Id,Name,SkillType,CoolTime,Range,EnterDelay
+        // Skill.csv: Id,Name,SkillType,Cost,CoolTurn,Range,EnterDelay
         var skillTable = Load(TableKey.Skill);
         if (skillTable == null)
             return;
@@ -226,7 +226,8 @@ public class TableManager : IManager
                 Id = row.GetInt("Id"),
                 Name = row.GetString("Name"),
                 SkillType = row.GetEnum("SkillType", SkillType.None),
-                CoolTime = row.GetFloat("CoolTime"),
+                Cost = row.GetInt("Cost"),
+                CoolTurn = row.GetInt("CoolTurn"),
                 Range = row.GetInt("Range"),
                 EnterDelay = row.GetFloat("EnterDelay"),
             };

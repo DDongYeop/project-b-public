@@ -4,7 +4,7 @@ public enum SkillTaskType
     None = 0,
     Instant = 1,    // SkillInstantEffect.csv의 EffectId 실행
     StatChange = 2, // SkillStatChangeEffect.csv의 EffectId 실행
-    Delay = 3,      // Delay초 대기
+    Delay = 3,      // Delay초 대기 (연출용. 턴은 넘어가지 않는다)
 }
 
 /// <summary>

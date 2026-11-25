@@ -15,6 +15,7 @@ public enum InstantEffectType
     None = 0,
     Damage = 1,     // Value = 스킬 피해 배율 (DamageFormula의 skillRate)
     Heal = 2,       // Value = 시전자 공격력 대비 회복 비율
+    Move = 3,       // Value = 이동 블럭 수. 시전자가 바라보는 방향 기준 +앞 / -뒤 (대상에게 쓰면 넉백·당기기)
 }
 
 /// <summary>
@@ -50,6 +51,6 @@ public class SkillStatChangeEffectData
     /// <summary>Base 단계는 더할 값, 그 외 단계는 비율(0.2 = +20%)</summary>
     public float Value;
 
-    /// <summary>지속 시간(초). 0 이하면 해제될 때까지 유지 (패시브용)</summary>
-    public float Duration;
+    /// <summary>지속 턴 수. 대상의 턴이 끝날 때마다 1씩 줄어든다. 0 이하면 해제될 때까지 유지 (패시브용)</summary>
+    public int Duration;
 }

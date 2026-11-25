@@ -1,5 +1,14 @@
-Id,Name,SkillType,CoolTime,Range,EnterDelay
-1,평타,Normal,1,2,0
-2,강타,Active,5,1,0.2
-3,전투 함성,Passive,0,0,0
-4,슬라임 몸통박치기,Normal,1.5,2,0
+Id,Name,SkillType,Cost,CoolTurn,Range,EnterDelay
+1,베기,Normal,1,0,1,0.15
+2,강타,Active,2,0,1,0.2
+3,전투 함성,Passive,0,0,0,0
+4,전진,Move,1,0,0,0
+5,후퇴,Move,1,0,0,0
+6,밀쳐내기,Active,1,0,1,0.15
+7,전진,Move,0,0,0,0
+8,베기,Normal,0,0,1,0.2
+9,단검 찌르기,Normal,0,0,1,0.15
+10,내려찍기,Active,0,2,1,0.35
+11,화살,Normal,0,0,3,0.25
+12,마력탄,Normal,0,0,2,0.25
+13,저주,Active,0,3,3,0.3

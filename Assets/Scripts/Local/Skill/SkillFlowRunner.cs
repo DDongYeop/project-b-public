@@ -20,10 +20,10 @@ public static class SkillFlowRunner
             switch (step.TaskType)
             {
                 case SkillTaskType.Instant:
-                    InstantEffectExecutor.Execute(caster, step.InstantEffect);
+                    InstantEffectExecutor.Execute(caster, step.InstantEffect, skill.Data.Range);
                     break;
                 case SkillTaskType.StatChange:
-                    StatChangeEffectExecutor.Execute(caster, step.StatChangeEffect);
+                    StatChangeEffectExecutor.Execute(caster, step.StatChangeEffect, skill.Data.Range);
                     break;
                 case SkillTaskType.Delay:
                     if (await WaitSeconds(step.Delay, cancellationToken) is false)

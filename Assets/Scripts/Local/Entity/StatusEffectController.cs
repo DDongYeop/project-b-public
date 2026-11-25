@@ -10,15 +10,15 @@ public class StatusEffectController
     private class StatChangeInstance
     {
         public readonly SkillStatChangeEffectData Data;
-        public float RemainTime;
+        public int RemainTurn;
 
         public StatChangeInstance(SkillStatChangeEffectData data)
         {
             Data = data;
-            RemainTime = data.Duration;
+            RemainTurn = data.Duration;
         }
 
-        public bool IsPermanent => Data.Duration <= 0f;
+        public bool IsPermanent => Data.Duration <= 0;
     }
 
     private readonly EntityStats stats;
@@ -50,7 +50,8 @@ public class StatusEffectController
         statChangeList.Add(instance);
     }
 
-    public void Tick(float deltaTime)
+    /// <summary>주인의 턴이 끝날 때 호출. 지속 턴을 1 줄이고 다 된 효과를 해제한다.</summary>
+    public void OnTurnEnd()
     {
         for (int i = statChangeList.Count - 1; i >= 0; i--)
         {
@@ -58,8 +59,8 @@ public class StatusEffectController
             if (instance.IsPermanent)
                 continue;
 
-            instance.RemainTime -= deltaTime;
-            if (instance.RemainTime <= 0f)
+            instance.RemainTurn--;
+            if (instance.RemainTurn <= 0)
                 RemoveStatChangeAt(i);
         }
     }

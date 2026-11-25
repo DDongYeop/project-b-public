@@ -1,3 +1,7 @@
 Id,Name,PrefabAddress
 1,Player,Assets/Assets/Prefab/Entity/Player.prefab
-2,Slime,Assets/Assets/Prefab/Entity/Player.prefab
+2,해골 병사,Assets/Assets/Prefab/Entity/Monster_Skeleton.prefab
+3,고블린 도적,Assets/Assets/Prefab/Entity/Monster_Goblin.prefab
+4,오크 전사,Assets/Assets/Prefab/Entity/Monster_Orc.prefab
+5,엘프 궁수,Assets/Assets/Prefab/Entity/Monster_ElfArcher.prefab
+6,악마 술사,Assets/Assets/Prefab/Entity/Monster_DevilMage.prefab

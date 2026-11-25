@@ -9,6 +9,10 @@ public class StageManager : IManager
     public event Action<StageData> OnStageChanged = null;
     public event Action<byte> OnWaveChanged = null;
 
+    /// <summary>전투가 시작되면 그 BattleController, 스테이지가 내려가면 null</summary>
+    public event Action<BattleController> OnBattleStarted = null;
+    public BattleController CurrentBattle { get; private set; }
+
     public void Awake()
     {
     }
@@ -19,6 +23,7 @@ public class StageManager : IManager
 
     public void Start()
     {
+        GameManager.Instance.UI.OpenUI(UIKey.HUDBattle);
         StartDefaultStage();
     }
 
@@ -72,5 +77,11 @@ public class StageManager : IManager
     public void NotifyWaveChanged(byte waveIndex)
     {
         OnWaveChanged?.Invoke(waveIndex);
+    }
+
+    public void NotifyBattleStarted(BattleController battleController)
+    {
+        CurrentBattle = battleController;
+        OnBattleStarted?.Invoke(battleController);
     }
 }

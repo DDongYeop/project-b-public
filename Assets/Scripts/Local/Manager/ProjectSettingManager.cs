@@ -49,6 +49,21 @@ public class ProjectSettingManager : IManager
                 case nameof(ProjectSettingData.HUDWaveIconAddress):
                     data.HUDWaveIconAddress = row.GetString("Value");
                     break;
+                case nameof(ProjectSettingData.WaveEnergy):
+                    data.WaveEnergy = row.GetInt("Value", data.WaveEnergy);
+                    break;
+                case nameof(ProjectSettingData.KillEnergy):
+                    data.KillEnergy = row.GetInt("Value", data.KillEnergy);
+                    break;
+                case nameof(ProjectSettingData.TurnEnergy):
+                    data.TurnEnergy = row.GetInt("Value", data.TurnEnergy);
+                    break;
+                case nameof(ProjectSettingData.MaxEnergy):
+                    data.MaxEnergy = row.GetInt("Value", data.MaxEnergy);
+                    break;
+                case nameof(ProjectSettingData.HandSize):
+                    data.HandSize = row.GetInt("Value", data.HandSize);
+                    break;
                 default:
                     Debug.LogWarning($"[CSV] {table.Name} line {row.Line}: unknown key \"{key}\".");
                     break;

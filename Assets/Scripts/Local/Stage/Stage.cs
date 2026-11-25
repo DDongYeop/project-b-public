@@ -10,6 +10,9 @@ public partial class Stage : MonoBehaviour
     private EntityBaseFSM playerFSM = null;
     private List<EntityBaseFSM> enemyFSMList = new();
     private readonly BattleContext battleContext = new();
+    private BattleController battleController = null;
+    private BattleCamera battleCamera = null;
+    public BattleController BattleController => battleController;
 
     private byte waveIndex = 0;
     public byte WaveIndex => waveIndex;
@@ -31,29 +34,58 @@ public partial class Stage : MonoBehaviour
         StartBattle();
     }
 
-    /// <summary>모든 엔티티가 배치된 뒤 한 번에 전투를 시작한다.</summary>
+    /// <summary>모든 엔티티가 배치된 뒤 전투(턴 진행)를 시작한다.</summary>
     private void StartBattle()
     {
-        if (playerFSM != null)
-            playerFSM.StartBattle(battleContext);
-
-        foreach (var enemyFSM in enemyFSMList)
+        if (playerFSM == null)
         {
-            if (enemyFSM != null)
-                enemyFSM.StartBattle(battleContext);
+            Debug.LogError("Player is null. Battle cannot start.");
+            return;
         }
+
+        if (GameManager.Instance.ProjectSetting.TryGetData(out var setting) is false)
+        {
+            Debug.LogError("Project Setting Data is null.");
+            return;
+        }
+
+        battleController = new BattleController(battleContext, setting, destroyCancellationToken);
+        battleController.OnWaveCleared += () => NextWave().Forget();
+        battleController.StartBattle(playerFSM);
+        battleController.StartWave(enemyFSMList);
+
+        GameManager.Instance.Stage.NotifyBattleStarted(battleController);
+        battleCamera = new BattleCamera(Camera.main);
     }
 
-    private void OnEntityDead(EntityBaseFSM entity)
+    private void LateUpdate()
     {
-        if (battleContext.IsAllDead(entity.Team) is false)
-            return;
+        if (battleController != null)
+            battleCamera?.Update(battleContext);
+    }
 
-        // @Todo: 다음 웨이브 / 보스 / 승리·패배 처리
-        if (entity.Team == Team.Enemy)
-            Debug.Log($"[Battle] Wave {waveIndex} clear");
-        else
-            Debug.Log("[Battle] Player defeated");
+    private async UniTaskVoid NextWave()
+    {
+        Debug.Log($"[Battle] Wave {waveIndex} clear");
+        ReleaseMonster();
+
+        var nextWaveIndex = (byte)(waveIndex + 1);
+        if (currentStageData.StageWaveDataList.Exists(x => x.WaveIndex == nextWaveIndex) is false)
+        {
+            Debug.Log("[Battle] Stage clear");
+            battleController.EndBattle();
+            return;
+        }
+
+        SetWaveIndex(nextWaveIndex);
+
+        // 웨이브마다 플레이어를 시작 블럭으로 되돌린다.
+        // 앞으로 나간 상태로 두면 몬스터가 플레이어 뒤쪽에 생겨서 반대 방향으로 걸어가 버린다.
+        if (playerFSM != null && playerFSM.IsDead is false)
+            playerFSM.MoveTo(currentStageData.PlayerPositionX);
+
+        await SpawnEnemy();
+        battleController.StartWave(enemyFSMList);
     }
 
     private void SetWaveIndex(byte newWaveIndex)
@@ -65,6 +97,10 @@ public partial class Stage : MonoBehaviour
     public void ReleaseStage()
     {
         // @Todo: 차후 Pooling으로 변경
+        battleController?.EndBattle();
+        battleController = null;
+        GameManager.Instance.Stage.NotifyBattleStarted(null);
+
         ReleasePlayer();
         ReleaseMonster();
         ReleasePlatform();
@@ -90,6 +126,7 @@ public partial class Stage : MonoBehaviour
             platform.transform.localPosition = platformSpawnData.Position;
             platform.InitializePlatform(platformSpawnData.PlatformIndex);
             platformList.Add(platform);
+            battleContext.SetBlock(platformSpawnData.PlatformIndex, platform.transform.position);
         }
     }
 
@@ -140,7 +177,8 @@ public partial class Stage : MonoBehaviour
                 continue;
             }
 
-            var enemyFSM = await SpawnEntity(entityData, monsterSpawnData.PositionX, Team.Enemy, GetStagePowerModifiers());
+            var blockIndex = FindSpawnBlock(monsterSpawnData.PositionX);
+            var enemyFSM = await SpawnEntity(entityData, blockIndex, Team.Enemy, GetStagePowerModifiers());
             if (enemyFSM != null)
                 enemyFSMList.Add(enemyFSM);
         }
@@ -170,8 +208,25 @@ public partial class Stage : MonoBehaviour
         entityFSM.SetBlockIndex(positionX);
 
         battleContext.Add(entityFSM);
-        entityFSM.OnDead += OnEntityDead;
         return entityFSM;
+    }
+
+    /// <summary>원하는 블럭이 차 있으면(플레이어가 와 있는 등) 가장 가까운 빈 블럭. 뒤쪽(+X)을 먼저 본다.</summary>
+    private int FindSpawnBlock(int desiredBlock)
+    {
+        if (battleContext.IsWalkable(desiredBlock))
+            return desiredBlock;
+
+        for (int offset = 1; offset <= platformList.Count; offset++)
+        {
+            if (battleContext.IsWalkable(desiredBlock + offset))
+                return desiredBlock + offset;
+            if (battleContext.IsWalkable(desiredBlock - offset))
+                return desiredBlock - offset;
+        }
+
+        Debug.LogError($"No empty block to spawn near {desiredBlock}.");
+        return desiredBlock;
     }
 
     private IEnumerable<StatModifier> GetStagePowerModifiers()

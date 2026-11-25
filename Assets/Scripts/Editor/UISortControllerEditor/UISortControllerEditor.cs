@@ -7,7 +7,7 @@ public class UISortControllerEditor : EditorWindow
 {
     private Dictionary<UIBaseType, List<(GameObject prefab, string path)>> groupedPrefabs = new();
 
-    [MenuItem("Project-B/UI/UI Sort Controller")]
+    [MenuItem("Tools/Project B/UI/UI Sort Controller")]
     public static void Open()
     {
         GetWindow<UISortControllerEditor>("UI Sort Controller");

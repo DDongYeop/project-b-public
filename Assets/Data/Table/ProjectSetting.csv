@@ -2,3 +2,8 @@ Key,Value
 DefaultStageId,1
 DefaultPlayerEntityId,1
 HUDWaveIconAddress,
+WaveEnergy,5
+KillEnergy,1
+TurnEnergy,1
+MaxEnergy,10
+HandSize,4

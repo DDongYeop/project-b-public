@@ -7,12 +7,13 @@ public static class StatChangeEffectExecutor
 {
     private static readonly List<EntityBaseFSM> targetBuffer = new();
 
-    public static void Execute(EntityBaseFSM caster, SkillStatChangeEffectData data)
+    /// <param name="range">스킬 사거리 (SkillData.Range)</param>
+    public static void Execute(EntityBaseFSM caster, SkillStatChangeEffectData data, int range)
     {
         if (caster == null || data == null)
             return;
 
-        TargetResolver.Resolve(caster, data.Target, data.Area, targetBuffer);
+        TargetResolver.Resolve(caster, data.Target, data.Area, range, targetBuffer);
 
         foreach (var target in targetBuffer)
         {

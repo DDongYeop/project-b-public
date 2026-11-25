@@ -1,2 +1,3 @@
 Id,Target,Area,StatType,StatStage,Value,Duration
 1,Self,0,Attack,Bonus,0.2,0
+2,FrontEnemy,0,Defense,Bonus,-0.5,2

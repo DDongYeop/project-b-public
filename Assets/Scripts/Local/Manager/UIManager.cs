@@ -28,9 +28,15 @@ public class UIManager : IManager
 
     private void InitializeCanvas()
     {
-        hudCanvas = GameManager.Instance.transform.Find("UI_HUD");
-        panelCanvas = GameManager.Instance.transform.Find("UI_Panel");
-        popupCanvas = GameManager.Instance.transform.Find("UI_Popup");
+        // 캔버스들은 GameManager/UI_Base 아래에 있다 (Transform.Find는 직계 자식만 찾음)
+        var root = GameManager.Instance.transform;
+        var uiBase = root.Find("UI_Base") ?? root;
+        hudCanvas = uiBase.Find("UI_HUD");
+        panelCanvas = uiBase.Find("UI_Panel");
+        popupCanvas = uiBase.Find("UI_Popup");
+
+        if (hudCanvas == null || panelCanvas == null || popupCanvas == null)
+            Debug.LogError("[UIManager] UI 캔버스(UI_HUD/UI_Panel/UI_Popup)를 찾지 못했습니다.");
     }
 
     public async void OpenUI(string key)
@@ -53,7 +59,8 @@ public class UIManager : IManager
             _ => null
         };
 
-        uiBase.transform.SetParent(parent);
+        // false: 캔버스 기준 앵커·크기를 프리팹 값 그대로 쓴다 (true면 월드 위치를 유지하려고 값이 틀어짐)
+        uiBase.transform.SetParent(parent, false);
     }
 
     private void AddUIList(UIBase uiBase)
