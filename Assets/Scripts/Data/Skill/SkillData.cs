@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 // 값은 Skill.csv의 SkillType 컬럼에 이름 그대로 쓰인다.
 public enum SkillType
 {
@@ -11,10 +9,11 @@ public enum SkillType
 }
 
 /// <summary>
-/// 스킬 하나 (Skill.csv). 무엇을 하는지는 FlowSteps(SkillFlow.csv)가 정한다.
+/// 스킬 하나 (Skill.csv). 무엇을 하는지는 SkillFlow.csv(SkillFlowStepData)가 정한다.
 /// 플레이어에게는 카드(행동력 Cost 소모)이고, 몬스터는 AI가 Active → Normal → Move 순으로 고른다.
 /// </summary>
-public class SkillData
+[Table("Skill.csv")]
+public class SkillData : ITableValidatable
 {
     public int Id;
     public string Name = string.Empty;
@@ -32,6 +31,5 @@ public class SkillData
     /// <summary>발동 후 첫 단계까지 기다리는 연출 시간(초). 판정에는 영향 없음.</summary>
     public float EnterDelay;
 
-    /// <summary>Step 오름차순</summary>
-    public readonly List<SkillFlowStepData> FlowSteps = new();
+    public string Validate() => SkillType == SkillType.None ? "invalid SkillType" : null;
 }

@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 
 public enum StageType
@@ -7,16 +6,14 @@ public enum StageType
     Adventure = 1,
 }
 
-[Serializable]
-public struct MonsterSpawnData
+/// <summary>StagePlatform.csv: 스테이지의 발판(블럭) 하나</summary>
+[Table("StagePlatform.csv")]
+public class StagePlatformData
 {
-    public int PositionX;
-    public int EntityId;
-}
-
-[Serializable]
-public struct PlatformSpawnData
-{
+    [TableRef(typeof(StageData))] public int StageId;
     public int PlatformIndex;
-    public Vector2 Position;
+    public float PositionX;
+    public float PositionY;
+
+    public Vector2 Position => new(PositionX, PositionY);
 }

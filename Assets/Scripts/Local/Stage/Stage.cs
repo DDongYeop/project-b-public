@@ -70,7 +70,7 @@ public partial class Stage : MonoBehaviour
         ReleaseMonster();
 
         var nextWaveIndex = (byte)(waveIndex + 1);
-        if (currentStageData.StageWaveDataList.Exists(x => x.WaveIndex == nextWaveIndex) is false)
+        if (GlobalInfoStorage.GetInfoStorage<StageWaveInfoStorage>().HasWave(currentStageData.Id, nextWaveIndex) is false)
         {
             Debug.Log("[Battle] Stage clear");
             battleController.EndBattle();
@@ -117,7 +117,7 @@ public partial class Stage : MonoBehaviour
         }
 
         ReleasePlatform();
-        foreach (var platformSpawnData in currentStageData.PlatformSpawnDataList)
+        foreach (var platformSpawnData in GlobalInfoStorage.GetInfoStorage<StagePlatformInfoStorage>().GetListByStageId(currentStageData.Id))
         {
             var platform = await GameManager.Instance.Resource.InstantiateAsync<Platform>(currentStageData.PlatformPrefabAddress, platformBaseTransform);
             if (platform == null)
@@ -151,7 +151,8 @@ public partial class Stage : MonoBehaviour
         }
 
         var playerEntityId = projectSettingData.DefaultPlayerEntityId;
-        if (GameManager.Instance.Table.TryGetEntity(playerEntityId, out var playerData) is false)
+        var playerData = GlobalInfoStorage.GetEntityData(playerEntityId);
+        if (playerData == null)
         {
             Debug.LogError($"Player EntityData is null. EntityId={playerEntityId}");
             return;
@@ -162,16 +163,17 @@ public partial class Stage : MonoBehaviour
 
     private async UniTask SpawnEnemy()
     {
-        if (TryGetStageWaveData(out var stageWaveData) is false)
+        if (currentStageData == null || GlobalInfoStorage.GetInfoStorage<StageWaveInfoStorage>().HasWave(currentStageData.Id, waveIndex) is false)
         {
             Debug.LogError($"Stage Wave Data is null. waveIndex={waveIndex}");
             return;
         }
-        
+
         ReleaseMonster();
-        foreach (var monsterSpawnData in stageWaveData.MonsterSpawnDataList)
+        foreach (var monsterSpawnData in GlobalInfoStorage.GetInfoStorage<StageWaveMonsterInfoStorage>().GetListByWave(currentStageData.Id, waveIndex))
         {
-            if (GameManager.Instance.Table.TryGetEntity(monsterSpawnData.EntityId, out var entityData) is false)
+            var entityData = GlobalInfoStorage.GetEntityData(monsterSpawnData.EntityId);
+            if (entityData == null)
             {
                 Debug.LogError($"Monster EntityData is null. EntityId={monsterSpawnData.EntityId}");
                 continue;
@@ -237,16 +239,6 @@ public partial class Stage : MonoBehaviour
         yield return new StatModifier(StatType.MaxHP, StatStage.Final, StatSource.StagePower, currentStageData.MonsterHPRate - 1f);
         yield return new StatModifier(StatType.Attack, StatStage.Final, StatSource.StagePower, currentStageData.MonsterAttackRate - 1f);
         yield return new StatModifier(StatType.Defense, StatStage.Final, StatSource.StagePower, currentStageData.MonsterDefenseRate - 1f);
-    }
-
-    private bool TryGetStageWaveData(out StageWaveData stageWaveData)
-    {
-        stageWaveData = null;
-        if (currentStageData == null)
-            return false;
-
-        stageWaveData = currentStageData.StageWaveDataList.Find(x => x.WaveIndex == waveIndex);
-        return stageWaveData != null;
     }
 
     private void SetEntityPosition(EntityBaseFSM entityBase, int positionX)

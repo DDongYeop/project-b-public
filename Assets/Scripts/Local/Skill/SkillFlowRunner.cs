@@ -12,7 +12,8 @@ public static class SkillFlowRunner
         if (await WaitSeconds(skill.Data.EnterDelay, cancellationToken) is false)
             return;
 
-        foreach (var step in skill.Data.FlowSteps)
+        // 같은 스킬의 행은 CSV 줄 순서대로 실행 (Step 순서는 테이블 검사에서 확인)
+        foreach (var step in GlobalInfoStorage.GetInfoStorage<SkillFlowStepInfoStorage>().GetListBySkillId(skill.Data.Id))
         {
             if (caster == null || caster.IsDead)
                 return;
@@ -20,10 +21,10 @@ public static class SkillFlowRunner
             switch (step.TaskType)
             {
                 case SkillTaskType.Instant:
-                    InstantEffectExecutor.Execute(caster, step.InstantEffect, skill.Data.Range);
+                    InstantEffectExecutor.Execute(caster, GlobalInfoStorage.GetSkillInstantEffectData(step.EffectId), skill.Data.Range);
                     break;
                 case SkillTaskType.StatChange:
-                    StatChangeEffectExecutor.Execute(caster, step.StatChangeEffect, skill.Data.Range);
+                    StatChangeEffectExecutor.Execute(caster, GlobalInfoStorage.GetSkillStatChangeEffectData(step.EffectId), skill.Data.Range);
                     break;
                 case SkillTaskType.Delay:
                     if (await WaitSeconds(step.Delay, cancellationToken) is false)

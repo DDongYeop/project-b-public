@@ -8,15 +8,38 @@ public enum SkillTaskType
 }
 
 /// <summary>
-/// 스킬 순서도의 한 칸 (SkillFlow.csv). 로드할 때 EffectId를 실제 이펙트 데이터로 연결해 둔다.
+/// 스킬 순서도의 한 칸 (SkillFlow.csv). 같은 스킬의 행은 CSV 줄 순서대로 실행된다.
+/// EffectId는 TaskType에 따라 Instant/StatChange 이펙트 테이블의 Id.
 /// </summary>
-public class SkillFlowStepData
+[Table("SkillFlow.csv")]
+public class SkillFlowStepData : ITableValidatable
 {
+    [TableRef(typeof(SkillData))] public int SkillId;
     public int Step;
     public SkillTaskType TaskType = SkillTaskType.None;
     public int EffectId;
     public float Delay;
 
-    public SkillInstantEffectData InstantEffect;
-    public SkillStatChangeEffectData StatChangeEffect;
+    public string Validate()
+    {
+        // 실행은 CSV 줄 순서대로 한다. Step이 줄 순서와 어긋나면 알려준다.
+        var steps = GlobalInfoStorage.GetInfoStorage<SkillFlowStepInfoStorage>().GetListBySkillId(SkillId);
+        int index = -1;
+        for (int i = 0; i < steps.Count; i++)
+        {
+            if (ReferenceEquals(steps[i], this))
+                index = i;
+        }
+
+        if (index > 0 && steps[index - 1].Step >= Step)
+            return $"Step {Step} must be greater than previous step {steps[index - 1].Step} (rows run in CSV order)";
+
+        return TaskType switch
+        {
+            SkillTaskType.Instant => GlobalInfoStorage.GetSkillInstantEffectData(EffectId) != null ? null : $"Instant effect {EffectId} not found",
+            SkillTaskType.StatChange => GlobalInfoStorage.GetSkillStatChangeEffectData(EffectId) != null ? null : $"StatChange effect {EffectId} not found",
+            SkillTaskType.Delay => null,
+            _ => "invalid TaskType",
+        };
+    }
 }

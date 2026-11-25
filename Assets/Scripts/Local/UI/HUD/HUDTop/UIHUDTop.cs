@@ -60,7 +60,7 @@ public class UIHUDTop : UIHUD
             return;
         }
 
-        var waveCount = stageData == null ? 0 : stageData.StageWaveDataList.Count;
+        var waveCount = stageData == null ? 0 : GlobalInfoStorage.GetInfoStorage<StageWaveInfoStorage>().GetListByStageId(stageData.Id).Count;
         for (int i = 0; i < waveCount; i++)
         {
             var waveIcon = await GameManager.Instance.Resource.InstantiateAsync<RectTransform>(projectSettingData.HUDWaveIconAddress, waveIconBaseTransform);

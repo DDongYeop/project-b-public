@@ -144,6 +144,24 @@ public readonly struct CsvRow
         Line = line;
     }
 
+    public string TableName => table.Name;
+
+    /// <summary>컬럼이 있으면 값(앞뒤 공백 제거)을 꺼낸다. 없어도 에러를 남기지 않는다.</summary>
+    public bool TryGetValue(string column, out string value)
+    {
+        if (string.IsNullOrEmpty(column) || table.TryGetColumn(column, out var index) is false)
+        {
+            value = string.Empty;
+            return false;
+        }
+
+        value = index < fields.Count ? fields[index].Trim() : string.Empty;
+        return true;
+    }
+
+    /// <summary>이 행을 T로 변환한다. 필드 이름과 같은 컬럼을 자동으로 채운다 (CsvMapper).</summary>
+    public T To<T>() where T : new() => CsvMapper.Map<T>(this);
+
     public string GetString(string column)
     {
         if (table.TryGetColumn(column, out var index) is false)

@@ -55,5 +55,14 @@ public class EntityStatData
 {
     public readonly Dictionary<StatType, float> Values = new();
 
+    /// <summary>EntityStat.csv에서 이 엔티티의 줄들을 모은다.</summary>
+    public static EntityStatData FromTable(int entityId)
+    {
+        var data = new EntityStatData();
+        foreach (var row in GlobalInfoStorage.GetInfoStorage<EntityStatValueInfoStorage>().GetListByEntityId(entityId))
+            data.Values[row.StatType] = row.Value;
+        return data;
+    }
+
     public bool TryGetValue(StatType type, out float value) => Values.TryGetValue(type, out value);
 }

@@ -19,9 +19,10 @@ public enum InstantEffectType
 }
 
 /// <summary>
-/// 즉발 효과 (SkillInstantEffect.csv). 피해·회복처럼 한 번에 끝나는 효과.
+/// 즉발 효과 (SkillInstantEffect.csv). 피해·회복·이동처럼 한 번에 끝나는 효과.
 /// </summary>
-public class SkillInstantEffectData
+[Table("SkillInstantEffect.csv")]
+public class SkillInstantEffectData : ITableValidatable
 {
     public int Id;
     public InstantEffectType EffectType = InstantEffectType.None;
@@ -32,12 +33,16 @@ public class SkillInstantEffectData
     public int Area;
 
     public float Value;
+
+    public string Validate()
+        => EffectType == InstantEffectType.None || Target == SkillTargetType.None ? "invalid EffectType or Target" : null;
 }
 
 /// <summary>
 /// 스탯 변경 효과 (SkillStatChangeEffect.csv). 버프·디버프.
 /// </summary>
-public class SkillStatChangeEffectData
+[Table("SkillStatChangeEffect.csv")]
+public class SkillStatChangeEffectData : ITableValidatable
 {
     public int Id;
     public SkillTargetType Target = SkillTargetType.None;
@@ -53,4 +58,7 @@ public class SkillStatChangeEffectData
 
     /// <summary>지속 턴 수. 대상의 턴이 끝날 때마다 1씩 줄어든다. 0 이하면 해제될 때까지 유지 (패시브용)</summary>
     public int Duration;
+
+    public string Validate()
+        => Target == SkillTargetType.None || StatType == StatType.None ? "invalid Target or StatType" : null;
 }

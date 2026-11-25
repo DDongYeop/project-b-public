@@ -97,9 +97,9 @@ public class UIManager : IManager
 
     private void Release()
     {
-        hudList.ForEach(hud => GameManager.Instance.Resource.Release(hud));
-        panelList.ForEach(panel => GameManager.Instance.Resource.Release(panel));
-        popupList.ForEach(popup => GameManager.Instance.Resource.Release(popup));
+        hudList.ForEach(ReleaseInstance);
+        panelList.ForEach(ReleaseInstance);
+        popupList.ForEach(ReleaseInstance);
 
         hudList.Clear();
         panelList.Clear();
@@ -133,6 +133,19 @@ public class UIManager : IManager
                 break;
         }
 
-        GameManager.Instance.Resource.Release(uiBase);
+        ReleaseInstance(uiBase);
+    }
+
+    /// <summary>
+    /// InstantiateAsync로 만든 UI는 ReleaseInstance(GameObject)로 해제해야 한다.
+    /// Release(컴포넌트)는 LoadAssetAsync 핸들용이라 "not previously aware of" 에러가 난다.
+    /// 씬 종료 중이면 이미 파괴됐을 수 있어 null을 거른다.
+    /// </summary>
+    private static void ReleaseInstance(UIBase uiBase)
+    {
+        if (uiBase == null)
+            return;
+
+        GameManager.Instance.Resource.ReleaseInstance(uiBase.gameObject);
     }
 }

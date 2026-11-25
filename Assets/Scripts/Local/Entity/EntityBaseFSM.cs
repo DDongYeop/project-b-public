@@ -57,9 +57,9 @@ public class EntityBaseFSM : MonoBehaviour
         entityData = data;
         Team = team;
 
-        stats = new EntityStats(data.BaseStat);
+        stats = new EntityStats(EntityStatData.FromTable(data.Id));
         statusEffect = new StatusEffectController(stats);
-        CreateSkills(data.SkillIdList);
+        CreateSkills(GlobalInfoStorage.GetInfoStorage<EntitySkillInfoStorage>().GetListByEntityId(data.Id));
 
         animator = new EntityAnimator(gameObject);
         animator.SetFacing(BattleContext.GetForward(team));
@@ -228,15 +228,18 @@ public class EntityBaseFSM : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    private void CreateSkills(List<int> skillIdList)
+    /// <param name="entitySkills">EntitySkill.csv 줄 순서 = 액티브 스킬 우선순위</param>
+    private void CreateSkills(IReadOnlyList<EntitySkillData> entitySkills)
     {
         cardSkillList.Clear();
         passiveSkillList.Clear();
         NextAction = null;
 
-        foreach (var skillId in skillIdList)
+        foreach (var entitySkill in entitySkills)
         {
-            if (GameManager.Instance.Table.TryGetSkill(skillId, out var skillData) is false)
+            var skillId = entitySkill.SkillId;
+            var skillData = GlobalInfoStorage.GetSkillData(skillId);
+            if (skillData == null)
             {
                 Debug.LogError($"SkillData is null. EntityId={entityData.Id}, SkillId={skillId}");
                 continue;

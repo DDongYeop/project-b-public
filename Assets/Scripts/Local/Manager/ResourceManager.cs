@@ -102,13 +102,18 @@ public class ResourceManager : IManager
         return (asset, handle);
     }
 
+    /// <summary>LoadAsync로 받은 에셋 해제용. InstantiateAsync로 만든 인스턴스는 ReleaseInstance를 써야 한다.</summary>
     public void Release<T>(T obj)
     {
         Addressables.Release(obj);
     }
 
+    /// <summary>InstantiateAsync로 만든 인스턴스 해제. 이미 파괴됐으면 무시.</summary>
     public void ReleaseInstance(GameObject obj)
     {
+        if (obj == null)
+            return;
+
         Addressables.ReleaseInstance(obj);
     }
 

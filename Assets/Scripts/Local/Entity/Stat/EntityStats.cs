@@ -21,8 +21,6 @@ public class EntityStats
     /// </summary>
     public EntityStats(EntityStatData data)
     {
-        var table = GameManager.Instance.Table;
-
         foreach (var type in AllStatTypes)
         {
             if (type == StatType.None)
@@ -32,7 +30,8 @@ public class EntityStats
             float max = float.PositiveInfinity;
             float baseValue = 0f;
 
-            if (table.TryGetStatDefinition(type, out var definition))
+            var definition = GlobalInfoStorage.GetStatDefinition(type);
+            if (definition != null)
             {
                 min = definition.Min;
                 max = definition.Max;

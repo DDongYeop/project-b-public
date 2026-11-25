@@ -36,7 +36,8 @@ public class StageManager : IManager
         }
 
         var stageId = projectSettingData.DefaultStageId;
-        if (GameManager.Instance.Table.TryGetStage(stageId, out var stageData) is false)
+        var stageData = GlobalInfoStorage.GetStageData(stageId);
+        if (stageData == null)
         {
             Debug.LogError($"Default Stage Data not found. StageId: {stageId}. Check ProjectSetting.csv / Stage.csv.");
             return;

@@ -1,5 +1,5 @@
-using System.Collections.Generic;
-
+/// <summary>Stage.csv</summary>
+[Table("Stage.csv")]
 public class StageData
 {
     public int Id;
@@ -15,7 +15,4 @@ public class StageData
     public float MonsterHPRate = 1f;
     public float MonsterAttackRate = 1f;
     public float MonsterDefenseRate = 1f;
-
-    public List<StageWaveData> StageWaveDataList = new();
-    public List<PlatformSpawnData> PlatformSpawnDataList = new();
 }
