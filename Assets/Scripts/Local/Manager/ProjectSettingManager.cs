@@ -31,7 +31,7 @@ public class ProjectSettingManager : IManager
         var table = GameManager.Instance.Resource.LoadCsv(TableKey.ProjectSetting);
         if (table == null)
         {
-            Debug.LogError($"ProjectSetting table not found. key={TableKey.ProjectSetting}");
+            Log.Error(LogCategory.System, $"ProjectSetting table not found. key={TableKey.ProjectSetting}");
             return;
         }
 

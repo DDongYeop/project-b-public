@@ -166,7 +166,7 @@ public readonly struct CsvRow
     {
         if (table.TryGetColumn(column, out var index) is false)
         {
-            Debug.LogError($"[CSV] {table.Name}: column \"{column}\" not found.");
+            Log.Error(LogCategory.Table, $"{table.Name}: column \"{column}\" not found.");
             return string.Empty;
         }
 
@@ -214,6 +214,6 @@ public readonly struct CsvRow
 
     private void LogParseError(string column, string value, string typeName)
     {
-        Debug.LogError($"[CSV] {table.Name} line {Line}: \"{column}\" value \"{value}\" is not {typeName}.");
+        Log.Error(LogCategory.Table, $"{table.Name} line {Line}: \"{column}\" value \"{value}\" is not {typeName}.");
     }
 }

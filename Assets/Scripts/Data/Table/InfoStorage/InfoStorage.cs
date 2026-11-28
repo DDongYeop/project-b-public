@@ -38,14 +38,14 @@ public class InfoStorage<T> : IInfoStorage<T> where T : class, new()
 
         if (FileName == null)
         {
-            Debug.LogError($"[InfoStorage] {typeof(T).Name}에 [Table] 속성이 없습니다.");
+            Log.Error(LogCategory.Table, $"{typeof(T).Name}에 [Table] 속성이 없습니다.");
             return;
         }
 
         var csv = loadTable(FileName);
         if (csv == null)
         {
-            Debug.LogError($"[InfoStorage] 테이블을 찾을 수 없습니다: {FileName}");
+            Log.Error(LogCategory.Table, $"테이블을 찾을 수 없습니다: {FileName}");
             return;
         }
 
@@ -56,7 +56,7 @@ public class InfoStorage<T> : IInfoStorage<T> where T : class, new()
             lines.Add(row.Line);
 
             if (getUID != null && byUID.TryAdd(getUID(data), data) is false)
-                Debug.LogError($"[CSV] {csv.Name} line {row.Line}: duplicate UID {getUID(data)}.");
+                Log.Error(LogCategory.Table, $"{csv.Name} line {row.Line}: duplicate UID {getUID(data)}.");
         }
     }
 
@@ -96,7 +96,7 @@ public class InfoStorage<T> : IInfoStorage<T> where T : class, new()
         var getter = CreateIntGetter(FindMember(field));
         if (getter == null)
         {
-            Debug.LogError($"[InfoStorage] {typeof(T).Name}에 int/enum 필드 \"{field}\"가 없습니다.");
+            Log.Error(LogCategory.Table, $"{typeof(T).Name}에 int/enum 필드 \"{field}\"가 없습니다.");
             return index;
         }
 

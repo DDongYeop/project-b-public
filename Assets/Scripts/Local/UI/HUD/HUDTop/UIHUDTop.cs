@@ -56,7 +56,7 @@ public class UIHUDTop : UIHUD
         var isGetData = GameManager.Instance.ProjectSetting.TryGetData(out var projectSettingData);
         if (isGetData is false)
         {
-            Debug.LogError("Project Setting Data is null.");
+            Log.Error(LogCategory.UI, "Project Setting Data is null.");
             return;
         }
 
@@ -66,7 +66,7 @@ public class UIHUDTop : UIHUD
             var waveIcon = await GameManager.Instance.Resource.InstantiateAsync<RectTransform>(projectSettingData.HUDWaveIconAddress, waveIconBaseTransform);
             if (waveIcon == null)
             {
-                Debug.LogError("Wave Icon is null. Check HUDWaveIconAddress in ProjectSetting.csv.");
+                Log.Error(LogCategory.UI, "Wave Icon is null. Check HUDWaveIconAddress in ProjectSetting.csv.");
                 return;
             }
 

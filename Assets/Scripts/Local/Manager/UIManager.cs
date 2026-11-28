@@ -37,7 +37,7 @@ public class UIManager : IManager
         popupCanvas = uiBase.Find("UI_Popup");
 
         if (hudCanvas == null || panelCanvas == null || popupCanvas == null)
-            Debug.LogError("[UIManager] UI 캔버스(UI_HUD/UI_Panel/UI_Popup)를 찾지 못했습니다.");
+            Log.Error(LogCategory.UI, "UI 캔버스(UI_HUD/UI_Panel/UI_Popup)를 찾지 못했습니다.");
 
         // HUD < Panel < Popup 순서로 그린다 (전체 화면 패널이 전투 HUD를 덮고, 팝업이 모두를 덮음)
         SetSortingOrder(hudCanvas, 0);
@@ -62,7 +62,7 @@ public class UIManager : IManager
         var ui = await GameManager.Instance.Resource.InstantiateUIAsync<T>(key);
         if (ui == null)
         {
-            Debug.LogError($"[UIManager] UI를 열 수 없습니다: {key} ({typeof(T).Name})");
+            Log.Error(LogCategory.UI, $"UI를 열 수 없습니다: {key} ({typeof(T).Name})");
             return null;
         }
 

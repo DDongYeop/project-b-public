@@ -24,20 +24,20 @@ public class ResourceManager : IManager
     {
         if (string.IsNullOrEmpty(key))
         {
-            Debug.LogError($"[ResourceManager] InstantiateAsync failed. key is null or empty. Type={typeof(T).Name}");
+            Log.Error(LogCategory.Resource, $"InstantiateAsync failed. key is null or empty. Type={typeof(T).Name}");
             return default;
         }
 
         var obj = await Addressables.InstantiateAsync(key, parent);
         if (obj == null)
         {
-            Debug.LogError($"[ResourceManager] InstantiateAsync failed. key={key}");
+            Log.Error(LogCategory.Resource, $"InstantiateAsync failed. key={key}");
             return default;
         }
 
         if (obj.TryGetComponent(out T component) is false)
         {
-            Debug.LogError($"[ResourceManager] {typeof(T).Name} not found on \"{key}\".");
+            Log.Error(LogCategory.Resource, $"{typeof(T).Name} not found on \"{key}\".");
             Addressables.ReleaseInstance(obj);
             return default;
         }
@@ -68,7 +68,7 @@ public class ResourceManager : IManager
     {
         if (string.IsNullOrEmpty(guid))
         {
-            Debug.LogError($"[ResourceManager] InstantiateUIByGuidAsync failed. guid is null or empty. Type={typeof(T).Name}");
+            Log.Error(LogCategory.Resource, $"InstantiateUIByGuidAsync failed. guid is null or empty. Type={typeof(T).Name}");
             return default;
         }
 
@@ -94,7 +94,7 @@ public class ResourceManager : IManager
     {
         if (string.IsNullOrEmpty(guid))
         {
-            Debug.LogError($"[ResourceManager] LoadByGuidAsync failed. guid is null or empty. Type={typeof(T).Name}");
+            Log.Error(LogCategory.Resource, $"LoadByGuidAsync failed. guid is null or empty. Type={typeof(T).Name}");
             return (default, default);
         }
 
@@ -142,7 +142,7 @@ public class ResourceManager : IManager
                     preloadHandles.Add(handle);
                 else
                 {
-                    Debug.LogError($"[ResourceManager] Preload failed. key={key}");
+                    Log.Error(LogCategory.Resource, $"Preload failed. key={key}");
                     Addressables.Release(handle);
                 }
             }

@@ -34,7 +34,7 @@ public class TableManager : IManager
         }
 
         foreach (var error in GlobalInfoStorage.Validate())
-            Debug.LogError($"[CSV] {error}");
+            Log.Error(LogCategory.Table, error);
     }
 
     /// <summary>CSV를 고친 뒤 다시 읽고 검사한다.</summary>

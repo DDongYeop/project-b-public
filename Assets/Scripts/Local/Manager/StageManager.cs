@@ -68,7 +68,7 @@ public class StageManager : IManager
         
         if (stage == null)
         {
-            Debug.LogError($"StageData \"{stageData.Name}\" StagePrefab is null. address={stageData.StagePrefabAddress}");
+            Log.Error(LogCategory.Stage, $"StageData \"{stageData.Name}\" StagePrefab is null. address={stageData.StagePrefabAddress}");
             return;
         }
 

@@ -39,13 +39,13 @@ public partial class Stage : MonoBehaviour
     {
         if (playerFSM == null)
         {
-            Debug.LogError("Player is null. Battle cannot start.");
+            Log.Error(LogCategory.Stage, "Player is null. Battle cannot start.");
             return;
         }
 
         if (GameManager.Instance.ProjectSetting.TryGetData(out var setting) is false)
         {
-            Debug.LogError("Project Setting Data is null.");
+            Log.Error(LogCategory.Stage, "Project Setting Data is null.");
             return;
         }
 
@@ -66,13 +66,13 @@ public partial class Stage : MonoBehaviour
 
     private async UniTaskVoid NextWave()
     {
-        Debug.Log($"[Battle] Wave {waveIndex} clear");
+        Log.Info(LogCategory.Battle, $"Wave {waveIndex} clear");
         ReleaseMonster();
 
         var nextWaveIndex = (byte)(waveIndex + 1);
         if (GlobalInfoStorage.GetInfoStorage<StageWaveInfoStorage>().HasWave(currentStageData.Id, nextWaveIndex) is false)
         {
-            Debug.Log("[Battle] Stage clear");
+            Log.Info(LogCategory.Battle, "Stage clear");
             battleController.CompleteStage();
             return;
         }
@@ -112,7 +112,7 @@ public partial class Stage : MonoBehaviour
     {
         if (currentStageData == null || string.IsNullOrEmpty(currentStageData.PlatformPrefabAddress))
         {
-            Debug.LogError("Stage Platform Data is null.");
+            Log.Error(LogCategory.Stage, "Stage Platform Data is null.");
             return;
         }
 
@@ -146,7 +146,7 @@ public partial class Stage : MonoBehaviour
         var isGetData = GameManager.Instance.ProjectSetting.TryGetData(out var projectSettingData);
         if (isGetData is false)
         {
-            Debug.LogError("Project Setting Data is null.");
+            Log.Error(LogCategory.Stage, "Project Setting Data is null.");
             return;
         }
 
@@ -154,7 +154,7 @@ public partial class Stage : MonoBehaviour
         var playerData = GlobalInfoStorage.GetEntityData(playerEntityId);
         if (playerData == null)
         {
-            Debug.LogError($"Player EntityData is null. EntityId={playerEntityId}");
+            Log.Error(LogCategory.Stage, $"Player EntityData is null. EntityId={playerEntityId}");
             return;
         }
 
@@ -165,7 +165,7 @@ public partial class Stage : MonoBehaviour
     {
         if (currentStageData == null || GlobalInfoStorage.GetInfoStorage<StageWaveInfoStorage>().HasWave(currentStageData.Id, waveIndex) is false)
         {
-            Debug.LogError($"Stage Wave Data is null. waveIndex={waveIndex}");
+            Log.Error(LogCategory.Stage, $"Stage Wave Data is null. waveIndex={waveIndex}");
             return;
         }
 
@@ -175,7 +175,7 @@ public partial class Stage : MonoBehaviour
             var entityData = GlobalInfoStorage.GetEntityData(monsterSpawnData.EntityId);
             if (entityData == null)
             {
-                Debug.LogError($"Monster EntityData is null. EntityId={monsterSpawnData.EntityId}");
+                Log.Error(LogCategory.Stage, $"Monster EntityData is null. EntityId={monsterSpawnData.EntityId}");
                 continue;
             }
 
@@ -195,7 +195,7 @@ public partial class Stage : MonoBehaviour
         var entityFSM = await GameManager.Instance.Resource.InstantiateAsync<EntityBaseFSM>(entityData.PrefabAddress, entitySpawnBaseTransform);
         if (entityFSM == null)
         {
-            Debug.LogError($"Entity prefab is null. EntityId={entityData.Id}, address={entityData.PrefabAddress}");
+            Log.Error(LogCategory.Stage, $"Entity prefab is null. EntityId={entityData.Id}, address={entityData.PrefabAddress}");
             return null;
         }
 
@@ -227,7 +227,7 @@ public partial class Stage : MonoBehaviour
                 return desiredBlock - offset;
         }
 
-        Debug.LogError($"No empty block to spawn near {desiredBlock}.");
+        Log.Error(LogCategory.Stage, $"No empty block to spawn near {desiredBlock}.");
         return desiredBlock;
     }
 
@@ -245,14 +245,14 @@ public partial class Stage : MonoBehaviour
     {
         if (entityBase == null)
         {
-            Debug.LogError("Entity is null");
+            Log.Error(LogCategory.Stage, "Entity is null");
             return;
         }
 
         var platform = platformList.Find(x => x.PlatformIndex == positionX);
         if (platform == null)
         {
-            Debug.LogError($"Platform index {positionX} is not found.");
+            Log.Error(LogCategory.Stage, $"Platform index {positionX} is not found.");
             return;
         }
 

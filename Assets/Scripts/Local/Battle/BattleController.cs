@@ -112,7 +112,7 @@ public class BattleController
         Energy -= card.Cost;
         deck.Use(handIndex);
 
-        Debug.Log($"[Battle] Turn {Turn}: {player.DisplayName} uses \"{card.Name}\" (Energy {Energy}/{MaxEnergy})");
+        Log.Info(LogCategory.Battle, $"Turn {Turn}: {player.DisplayName} uses \"{card.Name}\" (Energy {Energy}/{MaxEnergy})");
         await RunTurn(() => player.ExecuteSkill(card));
         return true;
     }
@@ -126,7 +126,7 @@ public class BattleController
             return;
 
         deck.CycleFirst();
-        Debug.Log($"[Battle] Turn {Turn}: {player.DisplayName} waits (cycle card)");
+        Log.Info(LogCategory.Battle, $"Turn {Turn}: {player.DisplayName} waits (cycle card)");
         await RunTurn(() => UniTask.CompletedTask);
     }
 
@@ -192,7 +192,7 @@ public class BattleController
         if (player != null && player.IsDead is false)
             return false;
 
-        Debug.Log("[Battle] Player defeated");
+        Log.Info(LogCategory.Battle, "Player defeated");
         SetPhase(BattlePhase.End);
         OnBattleEnded?.Invoke(false);
         return true;

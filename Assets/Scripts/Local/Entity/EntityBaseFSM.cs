@@ -149,7 +149,7 @@ public class EntityBaseFSM : MonoBehaviour
         if (blockIndex == BlockIndex)
             return;
 
-        Debug.Log($"[Battle] {DisplayName} → [{blockIndex}]");
+        Log.Info(LogCategory.Battle, $"{DisplayName} → [{blockIndex}]");
         BlockIndex = blockIndex;
 
         if (context != null && context.TryGetBlockPosition(blockIndex, out var position))
@@ -190,12 +190,12 @@ public class EntityBaseFSM : MonoBehaviour
         var attackerName = attacker != null ? attacker.DisplayName : "?";
         if (result.IsMiss)
         {
-            Debug.Log($"[Battle] {attackerName} → {DisplayName}: Miss");
+            Log.Info(LogCategory.Battle, $"{attackerName} → {DisplayName}: Miss");
             return;
         }
 
         stats.TakeDamage(result.Damage);
-        Debug.Log($"[Battle] {attackerName} → {DisplayName}: {result.Damage}{(result.IsCritical ? " (Crit)" : string.Empty)}  HP {stats.CurrentHP}/{stats.MaxHP}");
+        Log.Info(LogCategory.Battle, $"{attackerName} → {DisplayName}: {result.Damage}{(result.IsCritical ? " (Crit)" : string.Empty)}  HP {stats.CurrentHP}/{stats.MaxHP}");
 
         if (stats.IsDead)
             Die();
@@ -212,7 +212,7 @@ public class EntityBaseFSM : MonoBehaviour
         NextAction = null;
         statusEffect.Clear();
 
-        Debug.Log($"[Battle] {DisplayName} dead");
+        Log.Info(LogCategory.Battle, $"{DisplayName} dead");
         OnDead?.Invoke(this);
 
         animator.Play(PlayerState.DEATH);
@@ -241,7 +241,7 @@ public class EntityBaseFSM : MonoBehaviour
             var skillData = GlobalInfoStorage.GetSkillData(skillId);
             if (skillData == null)
             {
-                Debug.LogError($"SkillData is null. EntityId={entityData.Id}, SkillId={skillId}");
+                Log.Error(LogCategory.Battle, $"SkillData is null. EntityId={entityData.Id}, SkillId={skillId}");
                 continue;
             }
 

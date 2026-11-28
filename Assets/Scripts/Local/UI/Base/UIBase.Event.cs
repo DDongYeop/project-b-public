@@ -160,7 +160,7 @@ public partial class UIBase
     {
         if (unityEvent == null || action == null)
         {
-            Debug.LogWarning($"[{GetType().Name}] {nameof(BindEvent)}: event 또는 action이 null입니다.", this);
+            Log.Warning(LogCategory.UI, $"[{GetType().Name}] {nameof(BindEvent)}: event 또는 action이 null입니다.", this);
             return;
         }
 
@@ -174,7 +174,7 @@ public partial class UIBase
             }
             catch (Exception e)
             {
-                Debug.LogException(e, this);
+                Log.Exception(e, this);
             }
         };
 
@@ -187,7 +187,7 @@ public partial class UIBase
     {
         if (unityEvent == null || action == null)
         {
-            Debug.LogWarning($"[{GetType().Name}] {nameof(BindEvent)}<{typeof(T).Name}>: event 또는 action이 null입니다.", this);
+            Log.Warning(LogCategory.UI, $"[{GetType().Name}] {nameof(BindEvent)}<{typeof(T).Name}>: event 또는 action이 null입니다.", this);
             return;
         }
 
@@ -201,7 +201,7 @@ public partial class UIBase
             }
             catch (Exception e)
             {
-                Debug.LogException(e, this);
+                Log.Exception(e, this);
             }
         };
 
@@ -227,7 +227,7 @@ public partial class UIBase
             }
             catch (Exception e)
             {
-                Debug.LogException(e, this);
+                Log.Exception(e, this);
             }
         }
 
@@ -244,13 +244,13 @@ public partial class UIBase
     {
         if (component == null)
         {
-            Debug.LogWarning($"[{GetType().Name}] {methodName}: 대상 컴포넌트가 없습니다. 인스펙터 연결을 확인하세요.", this);
+            Log.Warning(LogCategory.UI, $"[{GetType().Name}] {methodName}: 대상 컴포넌트가 없습니다. 인스펙터 연결을 확인하세요.", this);
             return false;
         }
 
         if (action == null)
         {
-            Debug.LogWarning($"[{GetType().Name}] {methodName}: {component.name}에 등록할 콜백이 null입니다. 기존 리스너만 해제합니다.", this);
+            Log.Warning(LogCategory.UI, $"[{GetType().Name}] {methodName}: {component.name}에 등록할 콜백이 null입니다. 기존 리스너만 해제합니다.", this);
             return false;
         }
 

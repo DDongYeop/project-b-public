@@ -67,7 +67,7 @@ public static class CsvMapper
             var member = members.Find(m => string.Equals(m.Column, key, StringComparison.OrdinalIgnoreCase));
             if (member == null)
             {
-                Debug.LogWarning($"[CSV] {table.Name} line {row.Line}: unknown key \"{key}\" ({typeof(T).Name}에 같은 이름의 필드 없음)");
+                Log.Warning(LogCategory.Table, $"{table.Name} line {row.Line}: unknown key \"{key}\" ({typeof(T).Name}에 같은 이름의 필드 없음)");
                 continue;
             }
 
@@ -92,7 +92,7 @@ public static class CsvMapper
         if (TryConvert(raw, member.ValueType, out var value))
             member.Setter(target, value);
         else
-            Debug.LogError($"[CSV] {tableName} line {line}: \"{member.Column}\" value \"{raw}\" is not {member.ValueType.Name}.");
+            Log.Error(LogCategory.Table, $"{tableName} line {line}: \"{member.Column}\" value \"{raw}\" is not {member.ValueType.Name}.");
     }
 
     private static List<Member> GetMembers(Type type)
