@@ -44,7 +44,8 @@ public class BattleController
     /// <summary>현재 웨이브의 몬스터가 전멸했다. Stage가 다음 웨이브를 띄우고 StartWave를 호출하거나 EndBattle을 호출해야 한다.</summary>
     public event Action OnWaveCleared;
 
-    public event Action OnPlayerDefeated;
+    /// <summary>전투가 결판났다. true = 스테이지 클리어, false = 패배</summary>
+    public event Action<bool> OnBattleEnded;
 
     public BattleController(BattleContext context, ProjectSettingData setting, CancellationToken cancellationToken)
     {
@@ -78,6 +79,17 @@ public class BattleController
         SetPhase(BattlePhase.PlayerTurn);
     }
 
+    /// <summary>마지막 웨이브까지 클리어 (Stage가 호출)</summary>
+    public void CompleteStage()
+    {
+        if (Phase == BattlePhase.End)
+            return;
+
+        SetPhase(BattlePhase.End);
+        OnBattleEnded?.Invoke(true);
+    }
+
+    /// <summary>결판 없이 중단 (스테이지를 내릴 때). OnBattleEnded는 부르지 않는다.</summary>
     public void EndBattle()
     {
         SetPhase(BattlePhase.End);
@@ -182,7 +194,7 @@ public class BattleController
 
         Debug.Log("[Battle] Player defeated");
         SetPhase(BattlePhase.End);
-        OnPlayerDefeated?.Invoke();
+        OnBattleEnded?.Invoke(false);
         return true;
     }
 

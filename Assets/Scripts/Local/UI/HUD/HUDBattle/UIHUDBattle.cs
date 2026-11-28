@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 전투 HUD: 턴·행동력, 손패 카드, 다음 카드, 대기 버튼, 캐릭터별 HP·다음 행동, 결과.
+/// 전투 HUD: 스테이지 이름·일시정지, 턴·행동력, 손패 카드, 다음 카드, 대기 버튼, 캐릭터별 HP·다음 행동. (결과는 UIResultPopup)
 /// 프리팹은 메뉴 Tools > Project B > Battle HUD > Build Prefab 으로 다시 만들 수 있다 (BattleHUDBuilder).
 /// </summary>
 public class UIHUDBattle : UIHUD
@@ -26,9 +26,9 @@ public class UIHUDBattle : UIHUD
     [SerializeField] private UIEntityInfo entityInfoTemplate = null;
     [SerializeField] private Vector3 entityInfoWorldOffset = new(0f, -0.6f, 0f);
 
-    [Header("Result")]
-    [SerializeField] private GameObject resultRoot = null;
-    [SerializeField] private TextMeshProUGUI resultText = null;
+    [Header("Top")]
+    [SerializeField] private TextMeshProUGUI stageNameText = null;
+    [SerializeField] private Button pauseButton = null;
 
     private BattleController controller = null;
     private byte waveIndex = 0;
@@ -37,38 +37,44 @@ public class UIHUDBattle : UIHUD
     private readonly Dictionary<EntityBaseFSM, UIEntityInfo> entityInfoDict = new();
     private readonly List<EntityBaseFSM> removeBuffer = new();
 
+    private void Awake()
+    {
+        BindButton(waitButton, OnClickWait);
+        BindButton(pauseButton, OnClickPause);
+    }
+
     protected override void BindUIEvnet()
     {
-        if (waitButton != null)
-            waitButton.onClick.AddListener(OnClickWait);
-
         if (GameManager.Instance == null)
             return;
 
         GameManager.Instance.Stage.OnBattleStarted += SetBattle;
         GameManager.Instance.Stage.OnWaveChanged += OnWaveChanged;
+        GameManager.Instance.Stage.OnStageChanged += OnStageChanged;
         SetBattle(GameManager.Instance.Stage.CurrentBattle);
+        OnStageChanged(GameManager.Instance.Stage.CurrentStageData);
     }
 
     protected override void UnBindUIEvnet()
     {
-        if (waitButton != null)
-            waitButton.onClick.RemoveListener(OnClickWait);
-
         if (GameManager.Instance == null)
             return;
 
         GameManager.Instance.Stage.OnBattleStarted -= SetBattle;
         GameManager.Instance.Stage.OnWaveChanged -= OnWaveChanged;
+        GameManager.Instance.Stage.OnStageChanged -= OnStageChanged;
     }
 
     private void SetBattle(BattleController battleController)
     {
         controller = battleController;
         ClearEntityInfo();
+    }
 
-        if (resultRoot != null)
-            resultRoot.SetActive(false);
+    private void OnStageChanged(StageData stageData)
+    {
+        if (stageNameText != null)
+            stageNameText.text = stageData != null ? stageData.Name : string.Empty;
     }
 
     private void OnWaveChanged(byte newWaveIndex)
@@ -85,7 +91,6 @@ public class UIHUDBattle : UIHUD
         RefreshStatus();
         RefreshCards();
         RefreshEntityInfo();
-        RefreshResult();
     }
 
     private void RefreshStatus()
@@ -183,16 +188,6 @@ public class UIHUDBattle : UIHUD
         }
     }
 
-    private void RefreshResult()
-    {
-        bool isEnd = controller.Phase == BattlePhase.End;
-        if (resultRoot.activeSelf != isEnd)
-            resultRoot.SetActive(isEnd);
-
-        if (isEnd)
-            resultText.text = controller.Player.IsDead ? "패배" : "스테이지 클리어!";
-    }
-
     private void ClearEntityInfo()
     {
         foreach (var info in entityInfoDict.Values)
@@ -212,6 +207,11 @@ public class UIHUDBattle : UIHUD
     private void OnClickWait()
     {
         controller?.Wait().Forget();
+    }
+
+    private void OnClickPause()
+    {
+        GameManager.Instance.Flow.Pause();
     }
 
 #if UNITY_EDITOR

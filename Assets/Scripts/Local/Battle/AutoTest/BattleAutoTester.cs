@@ -72,9 +72,34 @@ public class BattleAutoTester : MonoBehaviour
 
     private async UniTask RunTest()
     {
-        Time.timeScale = TimeScale;
         var stageManager = GameManager.Instance.Stage;
+        var flow = GameManager.Instance.Flow;
         stageManager.OnWaveChanged += w => waveIndex = w;
+
+        // ① 로딩 → 타이틀
+        await WaitUntil(() => flow.Screen != GameScreen.None);
+        Check(flow.Screen == GameScreen.Loading, $"시작 화면은 로딩 ({flow.Screen})");
+        if (await WaitUntil(() => FindAnyObjectByType<UILoadingPanel>() != null || flow.Screen != GameScreen.Loading) && FindAnyObjectByType<UILoadingPanel>() != null)
+            await Screenshot("loading");
+        if (await WaitUntil(() => flow.Screen == GameScreen.Title && FindAnyObjectByType<UITitlePanel>() != null) is false)
+        {
+            Fail($"타이틀 화면으로 넘어가지 않음 (Screen={flow.Screen})");
+            return;
+        }
+        Check(FindAnyObjectByType<UILoadingPanel>() == null, "로딩 화면이 닫힘");
+        await Screenshot("title");
+
+        // ② 로비
+        await flow.GoLobby();
+        await UniTask.Yield();
+        var lobby = FindAnyObjectByType<UILobbyPanel>();
+        Check(flow.Screen == GameScreen.Lobby && lobby != null && FindAnyObjectByType<UITitlePanel>() == null, "로비 화면 (타이틀 닫힘)");
+        Check(FindObjectsByType<UIStageSlot>(FindObjectsSortMode.None).Length == GlobalInfoStorage.GetAllStageData().Count, "로비에 스테이지 슬롯이 스테이지 수만큼");
+        await Screenshot("lobby");
+
+        // ③ 전투
+        flow.EnterBattle(stageManager.GetDefaultStageData()).Forget();
+        Time.timeScale = TimeScale;
 
         if (await WaitUntil(() => stageManager.CurrentBattle != null && stageManager.CurrentBattle.Phase == BattlePhase.PlayerTurn) is false)
         {
@@ -88,7 +113,7 @@ public class BattleAutoTester : MonoBehaviour
         await UniTask.Delay(TimeSpan.FromSeconds(0.5f), ignoreTimeScale: true);
         await Screenshot($"wave{waveIndex}_start");
 
-        Check(FindAnyObjectByType<UIHUDBattle>() != null, "HUD_Battle이 열려 있음");
+        Check(FindAnyObjectByType<UIHUDBattle>() != null && FindAnyObjectByType<UILobbyPanel>() == null, "HUD_Battle이 열리고 로비는 닫힘");
         Check(battle.Deck.Hand.Count == Mathf.Min(setting.HandSize, battle.Player.CardSkills.Count), $"시작 손패 {battle.Deck.Hand.Count}장 = HandSize {setting.HandSize}");
         Check(battle.Energy == Mathf.Min(setting.MaxEnergy, setting.WaveEnergy), $"시작 행동력 {battle.Energy} = WaveEnergy {setting.WaveEnergy}");
         CheckFacing(battle);
@@ -159,10 +184,12 @@ public class BattleAutoTester : MonoBehaviour
             }
         }
 
-        await UniTask.Delay(TimeSpan.FromSeconds(0.5f), ignoreTimeScale: true);
-        await Screenshot("end");
-
         Check(battle.Phase == BattlePhase.End, $"전투가 끝남 (Phase={battle.Phase})");
+
+        // ④ 결과 팝업
+        Check(await WaitUntil(() => FindAnyObjectByType<UIResultPopup>() != null), "결과 팝업이 뜸");
+        await UniTask.Delay(TimeSpan.FromSeconds(0.3f), ignoreTimeScale: true);
+        await Screenshot("result");
         Log($"결과: {(battle.Player.IsDead ? "패배" : "스테이지 클리어")} / Turn {battle.Turn} / 플레이어 HP {battle.Player.Stats.CurrentHP}/{battle.Player.Stats.MaxHP}");
     }
 

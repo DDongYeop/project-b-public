@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -122,12 +123,47 @@ public class ResourceManager : IManager
         Addressables.Release(handle);
     }
 
+    private readonly List<AsyncOperationHandle<GameObject>> preloadHandles = new();
+
+    /// <summary>
+    /// 프리팹을 미리 불러와 둔다 (로딩 화면). 이후 InstantiateAsync가 바로 끝난다. 핸들은 게임 종료 때 해제.
+    /// </summary>
+    public async UniTask PreloadAsync(IReadOnlyList<string> keys, System.Action<float> onProgress = null)
+    {
+        for (int i = 0; i < keys.Count; i++)
+        {
+            var key = keys[i];
+            if (string.IsNullOrEmpty(key) is false)
+            {
+                var handle = Addressables.LoadAssetAsync<GameObject>(key);
+                while (handle.IsDone is false)   // 실패해도 예외 없이 상태만 확인
+                    await UniTask.Yield();
+                if (handle.Status == AsyncOperationStatus.Succeeded)
+                    preloadHandles.Add(handle);
+                else
+                {
+                    Debug.LogError($"[ResourceManager] Preload failed. key={key}");
+                    Addressables.Release(handle);
+                }
+            }
+
+            onProgress?.Invoke((i + 1f) / keys.Count);
+        }
+    }
+
     public void Awake()
     {
     }
 
     public void OnDestory()
     {
+        foreach (var handle in preloadHandles)
+        {
+            if (handle.IsValid())
+                Addressables.Release(handle);
+        }
+
+        preloadHandles.Clear();
     }
 
     public void Start()

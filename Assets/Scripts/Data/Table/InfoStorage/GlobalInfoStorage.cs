@@ -52,6 +52,9 @@ public static partial class GlobalInfoStorage
 
     public static void InitializeFromDirectory(string directory) => Initialize(CreateDirectoryLoader(directory));
 
+    /// <summary>테이블 하나를 지금 읽는다 (이미 읽었으면 아무것도 안 함). 로딩 화면 진행률용.</summary>
+    public static void Load(Type infoType) => GetStorage(infoType);
+
     /// <summary>모든 테이블을 지금 읽는다.</summary>
     public static void LoadAll()
     {

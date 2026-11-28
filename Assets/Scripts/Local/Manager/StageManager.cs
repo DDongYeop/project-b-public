@@ -21,37 +21,38 @@ public class StageManager : IManager
     {
     }
 
+    /// <summary>지금 진행 중인 스테이지 (없으면 null)</summary>
+    public StageData CurrentStageData { get; private set; }
+
     public void Start()
     {
-        GameManager.Instance.UI.OpenUI(UIKey.HUDBattle);
-        StartDefaultStage();
+        // 스테이지는 로비에서 고르면 FlowManager가 StartStage로 시작한다.
     }
 
-    private void StartDefaultStage()
+    /// <summary>ProjectSetting.csv의 DefaultStageId 스테이지 (없으면 null)</summary>
+    public StageData GetDefaultStageData()
     {
         if (GameManager.Instance.ProjectSetting.TryGetData(out var projectSettingData) is false)
-        {
-            Debug.LogError("Project Setting Data is null.");
-            return;
-        }
+            return null;
 
-        var stageId = projectSettingData.DefaultStageId;
-        var stageData = GlobalInfoStorage.GetStageData(stageId);
-        if (stageData == null)
-        {
-            Debug.LogError($"Default Stage Data not found. StageId: {stageId}. Check ProjectSetting.csv / Stage.csv.");
-            return;
-        }
-
-        StartStage(stageData).Forget();
+        return GlobalInfoStorage.GetStageData(projectSettingData.DefaultStageId);
     }
 
+    /// <summary>스테이지를 띄우고 전투를 시작한다. 이미 있던 스테이지는 내린다 (다시하기).</summary>
     public async UniTask StartStage(StageData stageData)
     {
-        ReleaseStage();
+        ExitStage();
+        CurrentStageData = stageData;
         await InstantiateStage(stageData);
     }
-    
+
+    /// <summary>스테이지를 내린다 (로비로 나갈 때).</summary>
+    public void ExitStage()
+    {
+        CurrentStageData = null;
+        ReleaseStage();
+    }
+
     private void ReleaseStage()
     {
         if (stage == null)

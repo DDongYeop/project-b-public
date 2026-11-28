@@ -26,8 +26,7 @@ public class UICardSlot : UIElement
         handIndex = index;
         onClick = onClickCallback;
 
-        button.onClick.RemoveAllListeners();
-        button.onClick.AddListener(() => onClick?.Invoke(handIndex));
+        BindButton(button, () => onClick?.Invoke(handIndex));
     }
 
     public void SetCard(Skill card, bool isPlayable)

@@ -73,7 +73,7 @@ public partial class Stage : MonoBehaviour
         if (GlobalInfoStorage.GetInfoStorage<StageWaveInfoStorage>().HasWave(currentStageData.Id, nextWaveIndex) is false)
         {
             Debug.Log("[Battle] Stage clear");
-            battleController.EndBattle();
+            battleController.CompleteStage();
             return;
         }
 

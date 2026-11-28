@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 코드로 만드는 에셋을 한 번에 생성한다: SPUM 캐릭터 프리팹 + 전투 HUD 프리팹 + Battle 씬 캔버스 모바일 설정.
+/// 코드로 만드는 에셋을 한 번에 생성한다: SPUM 캐릭터 + 전투 HUD + 화면(로딩·타이틀·로비·결과·일시정지) + Battle 씬 캔버스 모바일 설정.
 /// </summary>
 public static class ProjectBSetup
 {
@@ -18,6 +18,7 @@ public static class ProjectBSetup
     {
         SPUMUnitGenerator.GenerateAll();
         BattleHUDBuilder.BuildPrefab();
+        ScreenUIBuilder.BuildAll();
         ConfigureCanvasScalers();
         AssetDatabase.Refresh();
     }

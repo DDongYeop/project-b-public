@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
+using static UIBuildKit;
 
 /// <summary>
 /// 전투 HUD 프리팹(HUD_Battle)을 코드로 만든다. (메뉴 Tools > Project B > Battle HUD) 레이아웃을 바꾸려면 여기를 고치고 메뉴로 다시 생성한다.
@@ -12,7 +13,6 @@ using UnityEngine.UI;
 public static class BattleHUDBuilder
 {
     private const string PrefabPath = "Assets/Assets/Prefab/HUD/HUD_Battle.prefab";
-    private const string FontPath = "Assets/Assets/Font/PFStartdust/PFStardust 3.0 SDF.asset";
     private const string PreviewDirectory = "Temp/HUDPreview";
 
     // 모바일 세로(1080x1920) 기준
@@ -22,15 +22,7 @@ public static class BattleHUDBuilder
     private const float CardHeight = 290f;
     private const float SideColumnWidth = 190f;
 
-    private static readonly Color PanelColor = new(0.06f, 0.07f, 0.1f, 0.85f);
-    private static readonly Color SlotColor = new(0.14f, 0.16f, 0.22f, 1f);
-    private static readonly Color EnergyColor = new(0.3f, 0.65f, 1f, 1f);
-    private static readonly Color HPColor = new(0.85f, 0.25f, 0.25f, 1f);
-    private static readonly Color DarkColor = new(0f, 0f, 0f, 0.55f);
 
-    private static TMP_FontAsset font;
-    private static Sprite roundSprite;
-    private static Sprite circleSprite;
 
     [MenuItem("Tools/Project B/Battle HUD/Build Prefab")]
     public static void BuildPrefab()
@@ -131,13 +123,19 @@ public static class BattleHUDBuilder
         var waitButton = CreateButton("WaitButton", side, "대기\n<size=60%>카드 순환</size>", new Color(0.32f, 0.34f, 0.4f));
         SetLayout((RectTransform)waitButton.transform, SideColumnWidth, SideColumnWidth, 110f);
 
-        // 결과 (비활성)
-        var result = CreateRect("Result", root);
-        Stretch(result);
-        AddImage(result, DarkColor, null, raycastTarget: true);
-        var resultText = CreateText("ResultText", result, "스테이지 클리어!", 96, TextAlignmentOptions.Center);
-        Stretch(resultText.rectTransform);
-        result.gameObject.SetActive(false);
+        // 상단 바: 스테이지 이름 | 일시정지 버튼
+        var topBar = CreateBand("TopBar", root, top: true, height: 120f);
+        AddImage(topBar, PanelColor, null, raycastTarget: false);
+        var stageNameText = CreateText("StageNameText", topBar, "Stage", 40, TextAlignmentOptions.MidlineLeft);
+        stageNameText.rectTransform.anchorMin = new Vector2(0f, 0f);
+        stageNameText.rectTransform.anchorMax = new Vector2(1f, 1f);
+        stageNameText.rectTransform.offsetMin = new Vector2(36f, 0f);
+        stageNameText.rectTransform.offsetMax = new Vector2(-160f, 0f);
+        var pauseButton = CreateButton("PauseButton", topBar, "II", ButtonColor);
+        var pauseRect = (RectTransform)pauseButton.transform;
+        pauseRect.anchorMin = pauseRect.anchorMax = pauseRect.pivot = new Vector2(1f, 0.5f);
+        pauseRect.sizeDelta = new Vector2(96f, 88f);
+        pauseRect.anchoredPosition = new Vector2(-24f, 0f);
 
         // 직렬화 필드 연결
         var so = new SerializedObject(hud);
@@ -150,8 +148,8 @@ public static class BattleHUDBuilder
         Set(so, "waitButton", waitButton);
         Set(so, "entityInfoLayer", infoLayer);
         Set(so, "entityInfoTemplate", infoTemplate);
-        Set(so, "resultRoot", result.gameObject);
-        Set(so, "resultText", resultText);
+        Set(so, "stageNameText", stageNameText);
+        Set(so, "pauseButton", pauseButton);
         so.FindProperty("HudIndex").intValue = 10;
         so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -319,109 +317,5 @@ public static class BattleHUDBuilder
     private static void SceneManager_Move(GameObject gameObject, UnityEngine.SceneManagement.Scene scene)
     {
         UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(gameObject, scene);
-    }
-
-    // ---------- helpers ----------
-
-    private static void LoadAssets()
-    {
-        font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
-        if (font == null)
-            Debug.LogWarning($"[BattleHUDBuilder] Font not found: {FontPath}. TMP default font will be used.");
-
-        roundSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
-        circleSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
-    }
-
-    private static RectTransform CreateRect(string name, Transform parent)
-    {
-        var gameObject = new GameObject(name, typeof(RectTransform));
-        gameObject.layer = LayerMask.NameToLayer("UI");
-        var rect = (RectTransform)gameObject.transform;
-        if (parent != null)
-            rect.SetParent(parent, false);
-        return rect;
-    }
-
-    private static void Stretch(RectTransform rect, float padding = 0f)
-    {
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.offsetMin = new Vector2(padding, padding);
-        rect.offsetMax = new Vector2(-padding, -padding);
-    }
-
-    private static Image AddImage(RectTransform rect, Color color, Sprite sprite, bool raycastTarget = false)
-    {
-        var image = rect.gameObject.AddComponent<Image>();
-        image.color = color;
-        image.sprite = sprite;
-        image.type = sprite != null ? Image.Type.Sliced : Image.Type.Simple;
-        image.raycastTarget = raycastTarget;
-        return image;
-    }
-
-    /// <summary>anchorMax.x로 채우는 막대 (0~1)</summary>
-    private static RectTransform CreateFill(string name, RectTransform parent, Color color)
-    {
-        var fill = CreateRect(name, parent);
-        fill.anchorMin = Vector2.zero;
-        fill.anchorMax = Vector2.one;
-        fill.pivot = new Vector2(0f, 0.5f);
-        fill.offsetMin = Vector2.zero;
-        fill.offsetMax = Vector2.zero;
-        AddImage(fill, color, roundSprite);
-        return fill;
-    }
-
-    private static TextMeshProUGUI CreateText(string name, RectTransform parent, string text, float fontSize, TextAlignmentOptions alignment)
-    {
-        var rect = CreateRect(name, parent);
-        var tmp = rect.gameObject.AddComponent<TextMeshProUGUI>();
-        if (font != null)
-            tmp.font = font;
-        tmp.text = text;
-        tmp.fontSize = fontSize;
-        tmp.alignment = alignment;
-        tmp.color = Color.white;
-        tmp.raycastTarget = false;
-        tmp.textWrappingMode = TextWrappingModes.NoWrap;
-        tmp.overflowMode = TextOverflowModes.Ellipsis;
-        return tmp;
-    }
-
-    private static Button CreateButton(string name, RectTransform parent, string label, Color color)
-    {
-        var rect = CreateRect(name, parent);
-        var image = AddImage(rect, color, roundSprite, raycastTarget: true);
-        var button = rect.gameObject.AddComponent<Button>();
-        button.targetGraphic = image;
-        var text = CreateText("Label", rect, label, 32, TextAlignmentOptions.Center);
-        Stretch(text.rectTransform);
-        return button;
-    }
-
-    private static void SetLayout(RectTransform rect, float minWidth, float preferredWidth, float preferredHeight, float flexibleWidth = 0f)
-    {
-        if (rect.TryGetComponent(out LayoutElement layout) is false)
-            layout = rect.gameObject.AddComponent<LayoutElement>();
-        layout.minWidth = minWidth;
-        layout.preferredWidth = preferredWidth;
-        layout.minHeight = preferredHeight;
-        layout.preferredHeight = preferredHeight;
-        layout.flexibleWidth = flexibleWidth;
-    }
-
-    private static void Set(SerializedObject so, string field, Object value)
-    {
-        var property = so.FindProperty(field);
-        if (property == null)
-        {
-            Debug.LogError($"[BattleHUDBuilder] Field not found: {so.targetObject.GetType().Name}.{field}");
-            return;
-        }
-
-        property.objectReferenceValue = value;
     }
 }

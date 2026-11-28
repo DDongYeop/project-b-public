@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 public class UIManager : IManager
@@ -37,16 +38,42 @@ public class UIManager : IManager
 
         if (hudCanvas == null || panelCanvas == null || popupCanvas == null)
             Debug.LogError("[UIManager] UI 캔버스(UI_HUD/UI_Panel/UI_Popup)를 찾지 못했습니다.");
+
+        // HUD < Panel < Popup 순서로 그린다 (전체 화면 패널이 전투 HUD를 덮고, 팝업이 모두를 덮음)
+        SetSortingOrder(hudCanvas, 0);
+        SetSortingOrder(panelCanvas, 10);
+        SetSortingOrder(popupCanvas, 20);
     }
 
-    public async void OpenUI(string key)
+    private static void SetSortingOrder(Transform canvasTransform, int order)
     {
-        var uiBase = await GameManager.Instance.Resource.InstantiateUIAsync<UIBase>(key);
-        if (uiBase == null)
-            return;
+        if (canvasTransform != null && canvasTransform.TryGetComponent(out Canvas canvas))
+            canvas.sortingOrder = order;
+    }
 
-        SetUIParent(uiBase);
-        AddUIList(uiBase);
+    public void OpenUI(string key)
+    {
+        OpenUIAsync<UIBase>(key).Forget();
+    }
+
+    /// <summary>UI를 열고 인스턴스를 돌려준다. 실패하면 null. 닫을 때는 CloseUI.</summary>
+    public async UniTask<T> OpenUIAsync<T>(string key) where T : UIBase
+    {
+        var ui = await GameManager.Instance.Resource.InstantiateUIAsync<T>(key);
+        if (ui == null)
+        {
+            Debug.LogError($"[UIManager] UI를 열 수 없습니다: {key} ({typeof(T).Name})");
+            return null;
+        }
+
+        SetUIParent(ui);
+        AddUIList(ui);
+        return ui;
+    }
+
+    public void CloseUI(UIBase uiBase)
+    {
+        ReleaseUI(uiBase);
     }
 
     private void SetUIParent(UIBase uiBase)
