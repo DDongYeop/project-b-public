@@ -130,6 +130,20 @@ public static class UIBuildKit
         property.objectReferenceValue = value;
     }
 
+    public static void SetArray(SerializedObject so, string field, System.Collections.Generic.IReadOnlyList<Object> values)
+    {
+        var property = so.FindProperty(field);
+        if (property == null || property.isArray is false)
+        {
+            Debug.LogError($"[UIBuildKit] Array field not found: {so.targetObject.GetType().Name}.{field}");
+            return;
+        }
+
+        property.arraySize = values.Count;
+        for (int i = 0; i < values.Count; i++)
+            property.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+    }
+
     /// <summary>화면 전체를 덮는 이미지 (배경·딤)</summary>
     public static Image CreateFullscreenImage(string name, RectTransform parent, Color color, bool raycastTarget = true)
     {

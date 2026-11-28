@@ -99,14 +99,40 @@ public static class ScreenUIBuilder
 
     // ---------- 로비 ----------
 
+    private const float LobbyHeaderHeight = 170f;
+    private const float LobbyTabBarHeight = 220f;
+    private static readonly Color TabBarColor = new(0.05f, 0.06f, 0.09f, 1f);
+    private static readonly Color LockColor = new(0.62f, 0.64f, 0.7f, 1f);
+
     private static void BuildLobby()
     {
         var root = CreateScreenRoot("Panel_Lobby");
         var panel = root.gameObject.AddComponent<UILobbyPanel>();
         CreateFullscreenImage("Background", root, BackgroundColor);
 
+        // 탭별 화면 (헤더와 탭 바 사이)
+        var pageArea = CreateRect("Pages", root);
+        Stretch(pageArea);
+        pageArea.offsetMin = new Vector2(0f, LobbyTabBarHeight);
+        pageArea.offsetMax = new Vector2(0f, -LobbyHeaderHeight);
+
+        var tabs = (LobbyTab[])System.Enum.GetValues(typeof(LobbyTab));
+        var pages = new Object[tabs.Length];
+        RectTransform content = null;
+        foreach (var tab in tabs)
+        {
+            var page = CreateRect($"Page_{tab}", pageArea);
+            Stretch(page);
+            pages[(int)tab] = page.gameObject;
+
+            if (tab == LobbyTab.Battle)
+                content = BuildStageList(page);
+            else
+                BuildPlaceholderPage(page, tab);
+        }
+
         // 상단: 뒤로 | 제목
-        var header = CreateBand("Header", root, top: true, height: 170f);
+        var header = CreateBand("Header", root, top: true, height: LobbyHeaderHeight);
         AddImage(header, PanelColor, null);
         var headerTitle = CreateText("Title", header, "스테이지 선택", 56, TextAlignmentOptions.Center);
         Stretch(headerTitle.rectTransform);
@@ -116,11 +142,138 @@ public static class ScreenUIBuilder
         backRect.sizeDelta = new Vector2(110f, 100f);
         backRect.anchoredPosition = new Vector2(28f, 0f);
 
-        // 스크롤 목록
-        var scrollRect = CreateRect("StageList", root);
+        // 하단 탭 바
+        var tabBar = CreateBand("TabBar", root, top: false, height: LobbyTabBarHeight);
+        AddImage(tabBar, TabBarColor, null, raycastTarget: true);
+        var tabLayout = tabBar.gameObject.AddComponent<HorizontalLayoutGroup>();
+        tabLayout.spacing = 6f;
+        tabLayout.padding = new RectOffset(8, 8, 10, 10);
+        tabLayout.childControlWidth = true;
+        tabLayout.childControlHeight = true;
+        tabLayout.childForceExpandWidth = false;
+        tabLayout.childForceExpandHeight = true;
+
+        var tabButtons = new Object[tabs.Length];
+        foreach (var tab in tabs)
+            tabButtons[(int)tab] = BuildTabButton(tabBar, tab);
+
+        // 잠긴 탭 안내 토스트
+        var toast = CreateCentered("Toast", root, new Vector2(860f, 120f));
+        toast.anchorMin = toast.anchorMax = new Vector2(0.5f, 0f);
+        toast.anchoredPosition = new Vector2(0f, LobbyTabBarHeight + 110f);
+        AddImage(toast, new Color(0f, 0f, 0f, 0.8f), roundSprite);
+        var toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
+        toastGroup.alpha = 0f;
+        toastGroup.blocksRaycasts = false;
+        toastGroup.interactable = false;
+        var toastText = CreateText("Text", toast, "준비 중인 기능입니다", 40, TextAlignmentOptions.Center);
+        Stretch(toastText.rectTransform);
+
+        // 슬롯 템플릿 (비활성)
+        var templates = CreateRect("Templates", root);
+        templates.gameObject.SetActive(false);
+        var slot = BuildStageSlot(templates);
+
+        var so = new SerializedObject(panel);
+        Set(so, "headerTitle", headerTitle);
+        Set(so, "backButton", backButton);
+        SetArray(so, "tabButtons", tabButtons);
+        SetArray(so, "pages", pages);
+        Set(so, "listContent", content);
+        Set(so, "stageSlotTemplate", slot);
+        Set(so, "toastGroup", toastGroup);
+        Set(so, "toastText", toastText);
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        SavePrefab(root.gameObject, UIKey.PanelLobby);
+    }
+
+    private static UILobbyTabButton BuildTabButton(RectTransform parent, LobbyTab tab)
+    {
+        var tabName = UILobbyPanel.GetTabName(tab);
+        bool isSelected = tab == LobbyTab.Battle;
+        bool isLocked = UILobbyPanel.IsUnlocked(tab) is false;
+
+        var rect = CreateRect($"Tab_{tab}", parent);
+        var background = AddImage(rect, Color.clear, roundSprite, raycastTarget: true);
+        var button = rect.gameObject.AddComponent<Button>();
+        button.targetGraphic = background;
+        var layoutElement = rect.gameObject.AddComponent<LayoutElement>();
+        layoutElement.minWidth = 0f;
+
+        // 아이콘 자리 (임시: 원 + 첫 글자)
+        var iconRect = CreateRect("Icon", rect);
+        iconRect.anchorMin = iconRect.anchorMax = iconRect.pivot = new Vector2(0.5f, 1f);
+        iconRect.sizeDelta = new Vector2(110f, 110f);
+        iconRect.anchoredPosition = new Vector2(0f, -14f);
+        var icon = AddImage(iconRect, Color.white, circleSprite);
+        icon.type = Image.Type.Simple;
+        var iconText = CreateText("IconText", iconRect, tabName.Substring(0, 1), 52, TextAlignmentOptions.Center);
+        Stretch(iconText.rectTransform);
+
+        var lockIcon = BuildLockIcon(iconRect);
+
+        var label = CreateText("Label", rect, tabName, 38, TextAlignmentOptions.Center);
+        var labelRect = label.rectTransform;
+        labelRect.anchorMin = new Vector2(0f, 0f);
+        labelRect.anchorMax = new Vector2(1f, 0f);
+        labelRect.pivot = new Vector2(0.5f, 0f);
+        labelRect.sizeDelta = new Vector2(0f, 60f);
+        labelRect.anchoredPosition = new Vector2(0f, 8f);
+
+        var tabButton = rect.gameObject.AddComponent<UILobbyTabButton>();
+        var so = new SerializedObject(tabButton);
+        Set(so, "button", button);
+        Set(so, "background", background);
+        Set(so, "icon", icon);
+        Set(so, "iconText", iconText);
+        Set(so, "label", label);
+        Set(so, "lockIcon", lockIcon);
+        Set(so, "layoutElement", layoutElement);
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        // 프리팹 미리보기용 초기 상태 (런타임엔 UILobbyPanel이 다시 설정)
+        tabButton.SetState(isSelected, isLocked);
+        return tabButton;
+    }
+
+    /// <summary>자물쇠: 고리(원 테두리처럼 보이게 원 두 겹) + 몸통</summary>
+    private static GameObject BuildLockIcon(RectTransform parent)
+    {
+        var lockRect = CreateCentered("Lock", parent, new Vector2(60f, 70f));
+
+        var shackle = CreateRect("Shackle", lockRect);
+        shackle.anchorMin = shackle.anchorMax = shackle.pivot = new Vector2(0.5f, 1f);
+        shackle.sizeDelta = new Vector2(44f, 44f);
+        AddImage(shackle, LockColor, circleSprite).type = Image.Type.Simple;
+
+        var hole = CreateCentered("Hole", shackle, new Vector2(24f, 24f));
+        AddImage(hole, new Color(0.2f, 0.22f, 0.28f, 1f), circleSprite).type = Image.Type.Simple;
+
+        var body = CreateRect("Body", lockRect);
+        body.anchorMin = body.anchorMax = body.pivot = new Vector2(0.5f, 0f);
+        body.sizeDelta = new Vector2(60f, 44f);
+        AddImage(body, LockColor, roundSprite);
+
+        return lockRect.gameObject;
+    }
+
+    private static void BuildPlaceholderPage(RectTransform page, LobbyTab tab)
+    {
+        var text = CreateText("ComingSoon", CreateCentered("Center", page, new Vector2(900f, 300f)),
+            $"{UILobbyPanel.GetTabName(tab)}\n<size=60%>준비 중</size>", 80, TextAlignmentOptions.Center);
+        text.color = SubTextColor;
+        text.textWrappingMode = TextWrappingModes.Normal;
+        Stretch(text.rectTransform);
+    }
+
+    /// <summary>전투 탭: 스테이지 스크롤 목록. Content를 돌려준다.</summary>
+    private static RectTransform BuildStageList(RectTransform page)
+    {
+        var scrollRect = CreateRect("StageList", page);
         Stretch(scrollRect);
-        scrollRect.offsetMin = new Vector2(40f, 40f);
-        scrollRect.offsetMax = new Vector2(-40f, -200f);
+        scrollRect.offsetMin = new Vector2(40f, 30f);
+        scrollRect.offsetMax = new Vector2(-40f, -30f);
         var scroll = scrollRect.gameObject.AddComponent<ScrollRect>();
         scroll.horizontal = false;
         scroll.movementType = ScrollRect.MovementType.Elastic;
@@ -140,19 +293,7 @@ public static class ScreenUIBuilder
 
         scroll.viewport = viewport;
         scroll.content = content;
-
-        // 슬롯 템플릿 (비활성)
-        var templates = CreateRect("Templates", root);
-        templates.gameObject.SetActive(false);
-        var slot = BuildStageSlot(templates);
-
-        var so = new SerializedObject(panel);
-        Set(so, "listContent", content);
-        Set(so, "stageSlotTemplate", slot);
-        Set(so, "backButton", backButton);
-        so.ApplyModifiedPropertiesWithoutUndo();
-
-        SavePrefab(root.gameObject, UIKey.PanelLobby);
+        return content;
     }
 
     private static UIStageSlot BuildStageSlot(RectTransform parent)
