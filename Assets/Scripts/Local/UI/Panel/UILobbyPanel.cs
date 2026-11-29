@@ -126,10 +126,11 @@ public class UILobbyPanel : UIPanel
             Destroy(slot.gameObject);
         slotList.Clear();
 
+        var playerData = GameManager.Instance.PlayerData;
         foreach (var stage in GlobalInfoStorage.GetAllStageData())
         {
             var slot = Instantiate(stageSlotTemplate, listContent);
-            slot.Set(stage, OnSelectStage);
+            slot.Set(stage, playerData.GetStageRecord(stage.Id), playerData.IsStageUnlocked(stage), OnSelectStage);
             slotList.Add(slot);
         }
     }

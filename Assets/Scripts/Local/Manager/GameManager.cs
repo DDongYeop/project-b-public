@@ -14,6 +14,7 @@ public class GameManager : MonoBehaviour
     public TableManager Table = new();
     public StageManager Stage = new();
     public ProjectSettingManager ProjectSetting = new();
+    public PlayerDataManager PlayerData = new();
     public FlowManager Flow = new();
 
     private void Awake()
@@ -43,6 +44,7 @@ public class GameManager : MonoBehaviour
             ProjectSetting,
             Table,
             Stage,
+            PlayerData,
             Flow,   // 마지막: 다른 매니저가 준비된 뒤 로딩 화면부터 시작
         };
 

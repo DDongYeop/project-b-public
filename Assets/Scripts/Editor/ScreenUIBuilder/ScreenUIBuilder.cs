@@ -321,12 +321,16 @@ public static class ScreenUIBuilder
         playRect.sizeDelta = new Vector2(220f, 130f);
         playRect.anchoredPosition = new Vector2(-30f, 0f);
 
+        var canvasGroup = slotRect.gameObject.AddComponent<CanvasGroup>();
+
         var slot = slotRect.gameObject.AddComponent<UIStageSlot>();
         var so = new SerializedObject(slot);
         Set(so, "nameText", nameText);
         Set(so, "infoText", infoText);
         Set(so, "monsterText", monsterText);
         Set(so, "playButton", playButton);
+        Set(so, "playButtonLabel", playButton.GetComponentInChildren<TextMeshProUGUI>());
+        Set(so, "canvasGroup", canvasGroup);
         so.ApplyModifiedPropertiesWithoutUndo();
         return slot;
     }

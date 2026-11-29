@@ -72,6 +72,7 @@ public class FlowManager : IManager
 
         Report(0f, "데이터 불러오는 중");
         await GameManager.Instance.Table.LoadAsync(p => Report(p * 0.4f, "데이터 불러오는 중"));
+        await GameManager.Instance.PlayerData.LoadAsync();
 
         Report(0.4f, "리소스 준비 중");
         await GameManager.Instance.Resource.PreloadAsync(CollectPreloadKeys(), p => Report(0.4f + p * 0.6f, "리소스 준비 중"));
@@ -128,6 +129,12 @@ public class FlowManager : IManager
     {
         if (stage == null)
             return;
+
+        if (GameManager.Instance.PlayerData.IsStageUnlocked(stage) is false)
+        {
+            Log.Warning(LogCategory.Stage, $"잠긴 스테이지입니다: {stage.Name}");
+            return;
+        }
 
         ClosePopup();
         ClosePanel();
@@ -207,6 +214,9 @@ public class FlowManager : IManager
     private void OnBattleEnded(bool isVictory)
     {
         var battle = currentBattle;
+        if (isVictory)
+            GameManager.Instance.PlayerData.RecordStageClear(battleStage, battle?.Turn ?? 0);
+
         int totalWaves = battleStage != null ? GlobalInfoStorage.GetInfoStorage<StageWaveInfoStorage>().GetListByStageId(battleStage.Id).Count : 0;
         var player = battle?.Player;
 
