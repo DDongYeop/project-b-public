@@ -21,7 +21,7 @@ public static class SkillFlowRunner
             switch (step.TaskType)
             {
                 case SkillTaskType.Instant:
-                    InstantEffectExecutor.Execute(caster, GlobalInfoStorage.GetSkillInstantEffectData(step.EffectId), skill.Data.Range);
+                    InstantEffectExecutor.Execute(caster, GlobalInfoStorage.GetSkillInstantEffectData(step.EffectId), skill.Data.Range, skill.PowerRate);
                     break;
                 case SkillTaskType.StatChange:
                     StatChangeEffectExecutor.Execute(caster, GlobalInfoStorage.GetSkillStatChangeEffectData(step.EffectId), skill.Data.Range);

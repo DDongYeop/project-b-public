@@ -15,4 +15,8 @@ public class StageData
     public float MonsterHPRate = 1f;
     public float MonsterAttackRate = 1f;
     public float MonsterDefenseRate = 1f;
+
+    // 클리어 보상 (매 클리어마다)
+    public int RewardGold = 0;
+    public int RewardCards = 0;     // 카드 장수 (등급 확률로 무작위)
 }

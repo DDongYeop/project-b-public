@@ -1,0 +1,27 @@
+Id,Rarity,UnlockStageId,IsStarter,Description
+1,Common,0,true,같은 줄의 가장 가까운 적에게 100% 피해
+2,Rare,0,true,대상과 주변 적에게 120% 피해를 두 번
+4,Common,0,true,앞으로 한 칸 이동
+32,Common,0,true,위 줄로 이동 · 같은 줄의 적만 공격할 수 있다
+33,Common,0,true,아래 줄로 이동 · 같은 줄의 적만 공격할 수 있다
+14,Common,0,true,사거리 2 · 80% 피해
+22,Common,0,true,공격력의 150%만큼 HP 회복
+34,Common,0,true,점프! 다음 차례까지 붙어서 하는 공격을 피한다
+5,Common,0,true,뒤로 한 칸 이동
+6,Common,0,true,50% 피해 후 대상을 한 칸 밀어냄
+24,Common,0,true,2턴 동안 방어력 +50%
+35,Common,0,true,숙이기! 다음 차례까지 멀리서 하는 공격을 피한다
+18,Common,1,false,사거리 3 · 70% 피해
+28,Common,1,false,앞으로 두 칸 이동
+15,Rare,1,false,55% 피해를 세 번
+16,Rare,1,false,두 칸 돌진한 뒤 100% 피해
+30,Common,2,false,3턴 동안 치명타 확률 +30%
+25,Rare,2,false,3턴 동안 공격력 +30%
+26,Rare,2,false,60% 피해 후 2턴 동안 대상 방어력 -50%
+27,Rare,2,false,사거리 4 · 대상을 두 칸 끌어온 뒤 50% 피해
+23,Rare,3,false,공격력의 300%만큼 HP 회복
+17,Epic,3,false,대상과 주변(위아래 줄 포함) 적에게 90% 피해
+20,Epic,3,false,사거리 3 · 대상과 주변(위아래 줄 포함) 적에게 130% 피해
+19,Epic,4,false,같은 줄의 가장 먼 적에게 160% 피해
+29,Epic,4,false,가장 가까운 적에게 250% 피해
+21,Legendary,5,false,모든 줄의 모든 적에게 80% 피해

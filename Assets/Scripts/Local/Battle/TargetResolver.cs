@@ -2,16 +2,22 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 대상 선정. ① Target으로 기준 대상 1명을 고르고 → ② 사거리(range) 밖이면 빗나감 → ③ Area(블럭 수) 안에 있는 기준 대상의 같은 편을 함께 고른다.
+/// 대상 선정. ① Target으로 기준 대상 1명을 고르고 → ② 사거리(range) 밖이면 빗나감 → ③ Area 안에 있는 기준 대상의 같은 편을 함께 고른다.
+/// 줄(위아래): 단일 대상(Front/Back/Random)은 같은 줄의 적만 노린다 → 줄을 바꾸면 공격을 피할 수 있다.
+/// Area는 가로·세로 모두 적용된다 (Area 1 = 주변 8칸). AllEnemy는 줄과 상관없이 전부.
 /// </summary>
 public static class TargetResolver
 {
+    /// <summary>가로 거리(블럭 수)</summary>
     public static int GetDistance(EntityBaseFSM a, EntityBaseFSM b) => Mathf.Abs(a.BlockIndex - b.BlockIndex);
 
-    /// <summary>가장 가까운 살아 있는 적과 그 거리(블럭 수)</summary>
-    public static bool TryGetNearestEnemy(EntityBaseFSM caster, out EntityBaseFSM nearest, out int distance)
+    public static int GetLaneDistance(EntityBaseFSM a, EntityBaseFSM b) => Mathf.Abs(a.Lane - b.Lane);
+
+    /// <summary>가장 가까운 살아 있는 적과 그 가로 거리</summary>
+    /// <param name="sameLaneOnly">true면 같은 줄의 적만 본다 (공격 판정). false면 줄 무시 (추적용)</param>
+    public static bool TryGetNearestEnemy(EntityBaseFSM caster, out EntityBaseFSM nearest, out int distance, bool sameLaneOnly = true)
     {
-        nearest = FindByDistance(caster, GetOpponents(caster), findNearest: true);
+        nearest = FindByDistance(caster, GetOpponents(caster), findNearest: true, sameLaneOnly);
         distance = nearest != null ? GetDistance(caster, nearest) : int.MaxValue;
         return nearest != null;
     }
@@ -33,13 +39,13 @@ public static class TargetResolver
                 primary = caster;
                 break;
             case SkillTargetType.FrontEnemy:
-                primary = FindByDistance(caster, opponents, findNearest: true);
+                primary = FindByDistance(caster, opponents, findNearest: true, sameLaneOnly: true);
                 break;
             case SkillTargetType.BackEnemy:
-                primary = FindByDistance(caster, opponents, findNearest: false);
+                primary = FindByDistance(caster, opponents, findNearest: false, sameLaneOnly: true);
                 break;
             case SkillTargetType.RandomEnemy:
-                primary = FindRandom(opponents);
+                primary = FindRandom(caster, opponents);
                 break;
             case SkillTargetType.AllEnemy:
                 AddAlive(opponents, result);
@@ -60,7 +66,7 @@ public static class TargetResolver
 
         foreach (var member in caster.Context.GetMembers(primary.Team))
         {
-            if (IsAlive(member) && GetDistance(primary, member) <= area)
+            if (IsAlive(member) && GetDistance(primary, member) <= area && GetLaneDistance(primary, member) <= area)
                 result.Add(member);
         }
     }
@@ -73,17 +79,18 @@ public static class TargetResolver
         return caster.Context.GetOpponents(caster.Team);
     }
 
-    private static EntityBaseFSM FindByDistance(EntityBaseFSM caster, IReadOnlyList<EntityBaseFSM> candidates, bool findNearest)
+    private static EntityBaseFSM FindByDistance(EntityBaseFSM caster, IReadOnlyList<EntityBaseFSM> candidates, bool findNearest, bool sameLaneOnly)
     {
         EntityBaseFSM found = null;
         int foundDistance = 0;
 
         foreach (var candidate in candidates)
         {
-            if (IsAlive(candidate) is false)
+            if (IsAlive(candidate) is false || (sameLaneOnly && candidate.Lane != caster.Lane))
                 continue;
 
-            int distance = GetDistance(caster, candidate);
+            // 줄이 다르면 줄 차이도 거리에 더해서 가까운 줄을 먼저 본다 (추적용)
+            int distance = GetDistance(caster, candidate) + GetLaneDistance(caster, candidate);
             bool isBetter = findNearest ? distance < foundDistance : distance > foundDistance;
             if (found == null || isBetter)
             {
@@ -95,12 +102,12 @@ public static class TargetResolver
         return found;
     }
 
-    private static EntityBaseFSM FindRandom(IReadOnlyList<EntityBaseFSM> candidates)
+    private static EntityBaseFSM FindRandom(EntityBaseFSM caster, IReadOnlyList<EntityBaseFSM> candidates)
     {
         int aliveCount = 0;
         foreach (var candidate in candidates)
         {
-            if (IsAlive(candidate))
+            if (IsAlive(candidate) && candidate.Lane == caster.Lane)
                 aliveCount++;
         }
 
@@ -110,7 +117,7 @@ public static class TargetResolver
         int pick = Random.Range(0, aliveCount);
         foreach (var candidate in candidates)
         {
-            if (IsAlive(candidate) is false)
+            if (IsAlive(candidate) is false || candidate.Lane != caster.Lane)
                 continue;
 
             if (pick == 0)

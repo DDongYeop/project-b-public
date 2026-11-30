@@ -3,11 +3,15 @@ using UnityEngine;
 
 /// <summary>
 /// 클래시 로얄식 덱 순환. 손패 N장 + 뽑을 더미.
-/// 카드를 쓰면 그 카드는 더미 맨 뒤로 가고, 더미 맨 앞 카드가 빈 자리를 채운다.
+/// 시작할 때 덱 순서대로 앞 N장이 손패, 나머지가 더미가 된다 (무작위 없음).
+/// 카드를 쓰면 그 카드는 더미 맨 뒤로 가고, 더미 맨 앞 카드가 빈 자리를 채운다 → 8장이 정해진 순서로 돈다.
 /// 덱이 손패 장수 이하면 순환 없이 손패에 그대로 남는다.
 /// </summary>
 public class CardDeck
 {
+    /// <summary>true면 시작할 때 한 번 섞는다 (실제 클래시 로얄 방식). 지금은 덱 순서 그대로.</summary>
+    private const bool ShuffleOnStart = false;
+
     private readonly List<Skill> hand = new();
     private readonly Queue<Skill> drawPile = new();
 
@@ -22,11 +26,16 @@ public class CardDeck
         drawPile.Clear();
 
         var shuffled = new List<Skill>(cards);
-        for (int i = shuffled.Count - 1; i > 0; i--)
+#pragma warning disable CS0162 // ShuffleOnStart 상수 분기
+        if (ShuffleOnStart)
         {
-            int j = Random.Range(0, i + 1);
-            (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
+            for (int i = shuffled.Count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
+            }
         }
+#pragma warning restore CS0162
 
         for (int i = 0; i < shuffled.Count; i++)
         {

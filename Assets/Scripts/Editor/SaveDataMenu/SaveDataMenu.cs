@@ -14,7 +14,7 @@ public static class SaveDataMenu
     [MenuItem("Tools/Project B/Save/Delete Save")]
     private static void DeleteSave()
     {
-        if (EditorUtility.DisplayDialog("저장 데이터 삭제", "스테이지 클리어 기록을 모두 지웁니다.", "삭제", "취소") is false)
+        if (EditorUtility.DisplayDialog("저장 데이터 삭제", "스테이지 기록·골드·카드·덱을 모두 지웁니다.", "삭제", "취소") is false)
             return;
 
         if (Application.isPlaying && GameManager.Instance != null)
@@ -37,6 +37,14 @@ public static class SaveDataMenu
         }
     }
 
+    [MenuItem("Tools/Project B/Save/Add 1000 Gold (Play Mode)")]
+    private static void AddGold() => GameManager.Instance.PlayerData.DebugAddGold(1000);
+
+    [MenuItem("Tools/Project B/Save/Add 10 Of Every Card (Play Mode)")]
+    private static void AddCards() => GameManager.Instance.PlayerData.DebugAddAllCards(10);
+
     [MenuItem("Tools/Project B/Save/Clear All Stages (Play Mode)", true)]
-    private static bool ClearAllStagesValidate() => Application.isPlaying && GameManager.Instance != null && GameManager.Instance.PlayerData.IsLoaded;
+    [MenuItem("Tools/Project B/Save/Add 1000 Gold (Play Mode)", true)]
+    [MenuItem("Tools/Project B/Save/Add 10 Of Every Card (Play Mode)", true)]
+    private static bool PlayModeValidate() => Application.isPlaying && GameManager.Instance != null && GameManager.Instance.PlayerData.IsLoaded;
 }

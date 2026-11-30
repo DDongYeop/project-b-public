@@ -1,3 +1,7 @@
 Id,Target,Area,StatType,StatStage,Value,Duration
 1,Self,0,Attack,Bonus,0.2,0
 2,FrontEnemy,0,Defense,Bonus,-0.5,2
+3,Self,0,Defense,Bonus,0.5,2
+4,Self,0,Attack,Bonus,0.3,3
+5,Self,0,CritRate,Base,0.3,3
+6,Self,0,SkillCritRate,Base,0.3,3

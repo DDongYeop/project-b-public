@@ -39,9 +39,15 @@ public class EntityBaseFSM : MonoBehaviour
     public BattleContext Context => context;
     public Team Team { get; private set; }
     public int BlockIndex { get; private set; }
+
+    /// <summary>줄 (0 = 맨 아래). BattleContext.LaneCount 참고</summary>
+    public int Lane { get; private set; }
+
+    /// <summary>회피 자세. 자기 다음 차례가 시작되면 풀린다 (ClearEvade)</summary>
+    public EvadeType Evade { get; private set; } = EvadeType.None;
     public EntityState State => state;
     public bool IsDead => state == EntityState.Dead;
-    public string DisplayName => entityData != null ? $"{entityData.Name}[{BlockIndex}]" : name;
+    public string DisplayName => entityData != null ? $"{entityData.Name}[{BlockIndex},{Lane}]" : name;
 
     /// <summary>플레이어 덱에 들어가는 카드 (패시브 제외)</summary>
     public IReadOnlyList<Skill> CardSkills => cardSkillList;
@@ -68,9 +74,12 @@ public class EntityBaseFSM : MonoBehaviour
         state = EntityState.Idle;
     }
 
-    public void SetBlockIndex(int blockIndex)
+    /// <summary>처음 배치 (판정 위치만. 보이는 위치는 Stage가 맞춘다)</summary>
+    public void SetCell(int blockIndex, int lane)
     {
         BlockIndex = blockIndex;
+        Lane = lane;
+        ApplySorting();
     }
 
     /// <summary>
@@ -143,17 +152,56 @@ public class EntityBaseFSM : MonoBehaviour
         return null;
     }
 
-    /// <summary>블럭을 옮기고 그 발판 위치로 이동한다.</summary>
-    public void MoveTo(int blockIndex)
+    /// <summary>같은 줄에서 블럭을 옮긴다.</summary>
+    public void MoveTo(int blockIndex) => MoveTo(blockIndex, Lane);
+
+    /// <summary>칸(블럭·줄)을 옮기고 그 위치로 이동한다.</summary>
+    public void MoveTo(int blockIndex, int lane)
     {
-        if (blockIndex == BlockIndex)
+        if (blockIndex == BlockIndex && lane == Lane)
             return;
 
-        Log.Info(LogCategory.Battle, $"{DisplayName} → [{blockIndex}]");
+        Log.Info(LogCategory.Battle, $"{DisplayName} → [{blockIndex},{lane}]");
         BlockIndex = blockIndex;
+        Lane = lane;
+        ApplySorting();
 
-        if (context != null && context.TryGetBlockPosition(blockIndex, out var position))
+        if (context != null && context.TryGetCellPosition(blockIndex, lane, out var position))
             MoveVisual(position).Forget();
+    }
+
+    // ---------- 회피 (점프 / 숙이기) ----------
+
+    public void SetEvade(EvadeType evade)
+    {
+        Evade = evade;
+        animator.SetPose(evade);
+        Log.Info(LogCategory.Battle, $"{DisplayName} evade: {evade}");
+    }
+
+    public void ClearEvade()
+    {
+        if (Evade == EvadeType.None)
+            return;
+
+        Evade = EvadeType.None;
+        animator.SetPose(EvadeType.None);
+    }
+
+    /// <summary>이 거리에서 날아온 공격을 피하는가. 점프 = 붙어서(1칸 이내) 하는 공격, 숙이기 = 떨어져서(2칸 이상) 하는 공격</summary>
+    public bool IsEvading(int attackDistance) => Evade switch
+    {
+        EvadeType.Jump => attackDistance <= 1,
+        EvadeType.Duck => attackDistance >= 2,
+        _ => false,
+    };
+
+    /// <summary>아래 줄일수록 앞(카메라 쪽)에 그린다</summary>
+    private void ApplySorting()
+    {
+        int order = (BattleSorting.MaxLanes - Lane) * BattleSorting.LaneOrderStep;
+        foreach (var group in GetComponentsInChildren<UnityEngine.Rendering.SortingGroup>(true))
+            group.sortingOrder = order;
     }
 
     /// <summary>블럭 판정은 이미 끝났고, 보이는 위치만 MoveDuration 동안 따라간다.</summary>
@@ -194,6 +242,12 @@ public class EntityBaseFSM : MonoBehaviour
             return;
         }
 
+        if (Team == Team.Player && Cheat.IsGodMode)
+        {
+            Log.Info(LogCategory.Battle, $"{attackerName} → {DisplayName}: {result.Damage} (무적 치트로 무시)");
+            return;
+        }
+
         stats.TakeDamage(result.Damage);
         Log.Info(LogCategory.Battle, $"{attackerName} → {DisplayName}: {result.Damage}{(result.IsCritical ? " (Crit)" : string.Empty)}  HP {stats.CurrentHP}/{stats.MaxHP}");
 
@@ -210,6 +264,7 @@ public class EntityBaseFSM : MonoBehaviour
 
         state = EntityState.Dead;
         NextAction = null;
+        ClearEvade();
         statusEffect.Clear();
 
         Log.Info(LogCategory.Battle, $"{DisplayName} dead");
@@ -226,6 +281,22 @@ public class EntityBaseFSM : MonoBehaviour
             return;
 
         gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// 플레이어 전용: 카드(덱)를 바꿔 끼운다. 패시브는 EntitySkill.csv 것을 그대로 둔다.
+    /// cards 순서 = 전투에서 나오는 순서.
+    /// </summary>
+    public void SetCards(IEnumerable<(SkillData Data, int Level, float PowerRate)> cards)
+    {
+        cardSkillList.Clear();
+        foreach (var (data, level, powerRate) in cards)
+        {
+            if (data == null || data.SkillType == SkillType.Passive)
+                continue;
+
+            cardSkillList.Add(new Skill(data, this, level, powerRate));
+        }
     }
 
     /// <param name="entitySkills">EntitySkill.csv 줄 순서 = 액티브 스킬 우선순위</param>

@@ -27,6 +27,9 @@ public partial class Stage : MonoBehaviour
         this.currentStageData = stageData;
         SetWaveIndex(0);
 
+        if (GameManager.Instance.ProjectSetting.TryGetData(out var laneSetting))
+            battleContext.SetLanes(laneSetting.LaneCount, laneSetting.LaneSpacing);
+
         await SpawnPlatform();
         await SpawnPlayer(stageData.PlayerPositionX);
         await SpawnEnemy();
@@ -79,10 +82,14 @@ public partial class Stage : MonoBehaviour
 
         SetWaveIndex(nextWaveIndex);
 
-        // 웨이브마다 플레이어를 시작 블럭으로 되돌린다.
+        // 웨이브마다 플레이어를 시작 칸(가운데 줄)으로 되돌리고 조금 회복한다.
         // 앞으로 나간 상태로 두면 몬스터가 플레이어 뒤쪽에 생겨서 반대 방향으로 걸어가 버린다.
         if (playerFSM != null && playerFSM.IsDead is false)
-            playerFSM.MoveTo(currentStageData.PlayerPositionX);
+        {
+            playerFSM.MoveTo(currentStageData.PlayerPositionX, battleContext.MiddleLane);
+            if (GameManager.Instance.ProjectSetting.TryGetData(out var setting) && setting.WaveClearHealRate > 0f)
+                playerFSM.Stats.Heal(playerFSM.Stats.MaxHP * setting.WaveClearHealRate);
+        }
 
         await SpawnEnemy();
         battleController.StartWave(enemyFSMList);
@@ -119,14 +126,21 @@ public partial class Stage : MonoBehaviour
         ReleasePlatform();
         foreach (var platformSpawnData in GlobalInfoStorage.GetInfoStorage<StagePlatformInfoStorage>().GetListByStageId(currentStageData.Id))
         {
-            var platform = await GameManager.Instance.Resource.InstantiateAsync<Platform>(currentStageData.PlatformPrefabAddress, platformBaseTransform);
-            if (platform == null)
-                return;
+            // 줄마다 발판 하나씩. CSV 위치 = 가운데 줄
+            for (int lane = 0; lane < battleContext.LaneCount; lane++)
+            {
+                var platform = await GameManager.Instance.Resource.InstantiateAsync<Platform>(currentStageData.PlatformPrefabAddress, platformBaseTransform);
+                if (platform == null)
+                    return;
 
-            platform.transform.localPosition = platformSpawnData.Position;
-            platform.InitializePlatform(platformSpawnData.PlatformIndex);
-            platformList.Add(platform);
-            battleContext.SetBlock(platformSpawnData.PlatformIndex, platform.transform.position);
+                platform.transform.localPosition = (Vector3)platformSpawnData.Position + Vector3.up * battleContext.GetLaneOffset(lane);
+                platform.InitializePlatform(platformSpawnData.PlatformIndex);
+                platform.SetSortingOrder(BattleSorting.GetPlatformOrder(lane));
+                platformList.Add(platform);
+
+                if (lane == battleContext.MiddleLane)
+                    battleContext.SetBlock(platformSpawnData.PlatformIndex, platform.transform.position);
+            }
         }
     }
 
@@ -158,7 +172,27 @@ public partial class Stage : MonoBehaviour
             return;
         }
 
-        playerFSM = await SpawnEntity(playerData, playerSpawnPositionX, Team.Player);
+        playerFSM = await SpawnEntity(playerData, playerSpawnPositionX, battleContext.MiddleLane, Team.Player);
+        if (playerFSM != null)
+            playerFSM.SetCards(GetDeckCards());
+    }
+
+    /// <summary>저장된 배틀 덱 → (스킬, 레벨, 배율). 덱 순서 그대로.</summary>
+    private static IEnumerable<(SkillData, int, float)> GetDeckCards()
+    {
+        var playerData = GameManager.Instance.PlayerData;
+        foreach (var cardId in playerData.Deck)
+        {
+            var skill = GlobalInfoStorage.GetSkillData(cardId);
+            if (skill == null)
+            {
+                Log.Error(LogCategory.Stage, $"Deck card skill is null. CardId={cardId}");
+                continue;
+            }
+
+            int level = playerData.GetCardLevel(cardId);
+            yield return (skill, level, PlayerDataManager.GetPowerRate(level));
+        }
     }
 
     private async UniTask SpawnEnemy()
@@ -179,8 +213,9 @@ public partial class Stage : MonoBehaviour
                 continue;
             }
 
-            var blockIndex = FindSpawnBlock(monsterSpawnData.PositionX);
-            var enemyFSM = await SpawnEntity(entityData, blockIndex, Team.Enemy, GetStagePowerModifiers());
+            int lane = battleContext.IsValidLane(monsterSpawnData.Lane) ? monsterSpawnData.Lane : battleContext.MiddleLane;
+            var blockIndex = FindSpawnBlock(monsterSpawnData.PositionX, lane);
+            var enemyFSM = await SpawnEntity(entityData, blockIndex, lane, Team.Enemy, GetStagePowerModifiers());
             if (enemyFSM != null)
                 enemyFSMList.Add(enemyFSM);
         }
@@ -190,7 +225,7 @@ public partial class Stage : MonoBehaviour
     /// 스탯 적용 순서: 엔티티 기본 스탯 → 추가 스탯(StagePower 등) → HP를 가득 채움.
     /// 패시브 스킬은 StartBattle에서 걸린다.
     /// </summary>
-    private async UniTask<EntityBaseFSM> SpawnEntity(EntityData entityData, int positionX, Team team, IEnumerable<StatModifier> extraModifiers = null)
+    private async UniTask<EntityBaseFSM> SpawnEntity(EntityData entityData, int positionX, int lane, Team team, IEnumerable<StatModifier> extraModifiers = null)
     {
         var entityFSM = await GameManager.Instance.Resource.InstantiateAsync<EntityBaseFSM>(entityData.PrefabAddress, entitySpawnBaseTransform);
         if (entityFSM == null)
@@ -206,24 +241,24 @@ public partial class Stage : MonoBehaviour
             entityFSM.Stats.FillHP();
         }
 
-        SetEntityPosition(entityFSM, positionX);
-        entityFSM.SetBlockIndex(positionX);
+        entityFSM.SetCell(positionX, lane);
+        SetEntityPosition(entityFSM, positionX, lane);
 
         battleContext.Add(entityFSM);
         return entityFSM;
     }
 
-    /// <summary>원하는 블럭이 차 있으면(플레이어가 와 있는 등) 가장 가까운 빈 블럭. 뒤쪽(+X)을 먼저 본다.</summary>
-    private int FindSpawnBlock(int desiredBlock)
+    /// <summary>원하는 블럭이 차 있으면(플레이어가 와 있는 등) 같은 줄에서 가장 가까운 빈 블럭. 뒤쪽(+X)을 먼저 본다.</summary>
+    private int FindSpawnBlock(int desiredBlock, int lane)
     {
-        if (battleContext.IsWalkable(desiredBlock))
+        if (battleContext.IsWalkable(desiredBlock, lane))
             return desiredBlock;
 
         for (int offset = 1; offset <= platformList.Count; offset++)
         {
-            if (battleContext.IsWalkable(desiredBlock + offset))
+            if (battleContext.IsWalkable(desiredBlock + offset, lane))
                 return desiredBlock + offset;
-            if (battleContext.IsWalkable(desiredBlock - offset))
+            if (battleContext.IsWalkable(desiredBlock - offset, lane))
                 return desiredBlock - offset;
         }
 
@@ -241,7 +276,7 @@ public partial class Stage : MonoBehaviour
         yield return new StatModifier(StatType.Defense, StatStage.Final, StatSource.StagePower, currentStageData.MonsterDefenseRate - 1f);
     }
 
-    private void SetEntityPosition(EntityBaseFSM entityBase, int positionX)
+    private void SetEntityPosition(EntityBaseFSM entityBase, int positionX, int lane)
     {
         if (entityBase == null)
         {
@@ -249,14 +284,13 @@ public partial class Stage : MonoBehaviour
             return;
         }
 
-        var platform = platformList.Find(x => x.PlatformIndex == positionX);
-        if (platform == null)
+        if (battleContext.TryGetCellPosition(positionX, lane, out var position) is false)
         {
             Log.Error(LogCategory.Stage, $"Platform index {positionX} is not found.");
             return;
         }
 
-        entityBase.transform.position = platform.transform.position;
+        entityBase.transform.position = position;
     }
 
     private void ReleasePlayer()

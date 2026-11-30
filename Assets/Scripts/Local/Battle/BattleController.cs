@@ -75,6 +75,7 @@ public class BattleController
             enemy.DecideNextAction();
         }
 
+        player?.ClearEvade();
         AddEnergy(setting.WaveEnergy);
         SetPhase(BattlePhase.PlayerTurn);
     }
@@ -99,7 +100,8 @@ public class BattleController
     {
         return Phase == BattlePhase.PlayerTurn
             && deck.TryGetCard(handIndex, out var card)
-            && card.Cost <= Energy;
+            && card.Cost <= Energy
+            && (card.Data.SkillType != SkillType.Move || card.CanUse());   // 막힌 방향 이동 카드는 헛돌지 않게
     }
 
     /// <summary>손패의 카드를 쓰고 한 턴을 진행한다.</summary>
@@ -135,7 +137,7 @@ public class BattleController
         SetPhase(BattlePhase.Busy);
 
         await playerAction();
-        if (CheckDefeat())
+        if (Phase == BattlePhase.End || CheckDefeat())
             return;
 
         player.OnTurnEnd();
@@ -143,10 +145,11 @@ public class BattleController
             return;
 
         await RunEnemyTurn();
-        if (CheckDefeat() || CheckWaveClear())
+        if (Phase == BattlePhase.End || CheckDefeat() || CheckWaveClear())
             return;
 
         Turn++;
+        player.ClearEvade();    // 회피 자세는 몬스터 차례 동안만
         AddEnergy(setting.TurnEnergy);
         SetPhase(BattlePhase.PlayerTurn);
     }
@@ -161,11 +164,11 @@ public class BattleController
                 enemyOrder.Add(enemy);
         }
 
-        enemyOrder.Sort((a, b) => TargetResolver.GetDistance(a, player).CompareTo(TargetResolver.GetDistance(b, player)));
+        enemyOrder.Sort((a, b) => GetOrderDistance(a).CompareTo(GetOrderDistance(b)));
 
         foreach (var enemy in enemyOrder)
         {
-            if (cancellationToken.IsCancellationRequested || player.IsDead)
+            if (cancellationToken.IsCancellationRequested || player.IsDead || Phase == BattlePhase.End)
                 return;
 
             if (enemy == null || enemy.IsDead)
@@ -186,6 +189,9 @@ public class BattleController
             enemy.DecideNextAction();
         }
     }
+
+    /// <summary>몬스터 행동 순서: 플레이어와 가로 + 줄 거리가 가까운 순</summary>
+    private int GetOrderDistance(EntityBaseFSM enemy) => TargetResolver.GetDistance(enemy, player) + TargetResolver.GetLaneDistance(enemy, player);
 
     private bool CheckDefeat()
     {
@@ -213,6 +219,20 @@ public class BattleController
         enemy.OnDead -= OnEnemyDead;
         AddEnergy(setting.KillEnergy);
     }
+
+    // ---------- 치트 (DEV·QA) ----------
+
+    /// <summary>즉시 승리: 남은 웨이브를 건너뛰고 스테이지 클리어</summary>
+    public void CheatWin()
+    {
+        if (Phase == BattlePhase.End)
+            return;
+
+        Log.Warning(LogCategory.Battle, "Cheat: instant win");
+        CompleteStage();
+    }
+
+    public void CheatFillEnergy() => AddEnergy(setting.MaxEnergy);
 
     private void AddEnergy(int amount)
     {

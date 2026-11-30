@@ -14,4 +14,7 @@ public class StageWaveMonsterData
     public byte WaveIndex;
     [TableRef(typeof(EntityData))] public int EntityId;
     public int PositionX;
+
+    /// <summary>줄 (0 = 맨 아래, LaneCount-1 = 맨 위). -1이면 가운데 줄</summary>
+    public int Lane = -1;
 }

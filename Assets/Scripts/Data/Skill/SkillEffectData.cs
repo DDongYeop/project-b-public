@@ -16,6 +16,8 @@ public enum InstantEffectType
     Damage = 1,     // Value = 스킬 피해 배율 (DamageFormula의 skillRate)
     Heal = 2,       // Value = 시전자 공격력 대비 회복 비율
     Move = 3,       // Value = 이동 블럭 수. 시전자가 바라보는 방향 기준 +앞 / -뒤 (대상에게 쓰면 넉백·당기기)
+    LaneShift = 4,  // 줄 이동. Value = +1 위 / -1 아래 / 0 가장 가까운 적의 줄 쪽으로 한 칸 (몬스터 추적용)
+    Evade = 5,      // 회피 자세 (자기 다음 차례까지). Value = 1 점프(근접 공격 회피) / 2 숙이기(원거리 공격 회피)
 }
 
 /// <summary>

@@ -45,4 +45,11 @@ public static partial class GlobalInfoStorage
     public static IReadOnlyList<StagePlatformData> GetAllStagePlatformData() => GetAll<StagePlatformData>();
     public static IReadOnlyList<StageWaveData> GetAllStageWaveData() => GetAll<StageWaveData>();
     public static IReadOnlyList<StageWaveMonsterData> GetAllStageWaveMonsterData() => GetAll<StageWaveMonsterData>();
+
+    // ---------- 카드 ----------
+
+    public static CardData GetCardData(int uid) => Get<CardData>(uid);
+    public static IReadOnlyList<CardData> GetAllCardData() => GetAll<CardData>();
+
+    public static IReadOnlyList<CardLevelData> GetAllCardLevelData() => GetAll<CardLevelData>();
 }

@@ -15,8 +15,12 @@ public class UIResultPopup : UIPopup
     [SerializeField] private TextMeshProUGUI statsText = null;
     [SerializeField] private Button retryButton = null;
     [SerializeField] private Button lobbyButton = null;
+    [SerializeField] private Button nextButton = null;
+    [SerializeField] private TextMeshProUGUI rewardText = null;
 
-    public void Show(BattleResult result, Action onRetry, Action onLobby)
+    /// <param name="reward">클리어 보상 (패배면 null)</param>
+    /// <param name="onNext">다음 스테이지로. null이면 버튼을 숨긴다 (패배·마지막 스테이지)</param>
+    public void Show(BattleResult result, StageReward reward, Action onRetry, Action onLobby, Action onNext)
     {
         titleText.text = result.IsVictory ? "스테이지 클리어!" : "패배";
         titleBand.color = result.IsVictory ? VictoryColor : DefeatColor;
@@ -28,5 +32,36 @@ public class UIResultPopup : UIPopup
 
         BindButton(retryButton, () => onRetry?.Invoke());
         BindButton(lobbyButton, () => onLobby?.Invoke());
+
+        if (rewardText != null)
+            rewardText.text = FormatReward(reward);
+
+        if (nextButton != null)
+        {
+            nextButton.gameObject.SetActive(onNext != null);
+            BindButton(nextButton, () => onNext?.Invoke());
+        }
+    }
+
+    private static string FormatReward(StageReward reward)
+    {
+        if (reward == null)
+            return "<color=#9AA0B4>보상 없음</color>";
+
+        // 1줄: 골드 / 2줄~: 카드 (자동 줄바꿈)
+        var builder = new System.Text.StringBuilder();
+        builder.Append($"<color=#F5B847>골드 +{reward.Gold}</color>\n");
+        for (int i = 0; i < reward.Cards.Count; i++)
+        {
+            var (cardId, count, isNew) = reward.Cards[i];
+            var skill = GlobalInfoStorage.GetSkillData(cardId);
+            if (i > 0)
+                builder.Append("   ");
+            builder.Append($"{skill?.Name ?? cardId.ToString()} ×{count}");
+            if (isNew)
+                builder.Append(" <color=#7CDB8A>NEW</color>");
+        }
+
+        return builder.ToString();
     }
 }

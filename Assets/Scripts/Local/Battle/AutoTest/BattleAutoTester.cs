@@ -132,7 +132,7 @@ public class BattleAutoTester : MonoBehaviour
             var nextCard = battle.Deck.NextCard;
 
             var (handIndex, card) = ChooseCard(battle);
-            bool frontWalkable = battle.Context.IsWalkable(beforeBlock + 1);
+            bool frontWalkable = battle.Context.IsWalkable(beforeBlock + 1, battle.Player.Lane);
 
             if (card != null)
             {
@@ -250,14 +250,14 @@ public class BattleAutoTester : MonoBehaviour
         var alive = battle.Context.GetMembers(Team.Player).Concat(battle.Context.GetMembers(Team.Enemy))
             .Where(e => e != null && e.IsDead is false).ToList();
 
-        var duplicated = alive.GroupBy(e => e.BlockIndex).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+        var duplicated = alive.GroupBy(e => (e.BlockIndex, e.Lane)).Where(g => g.Count() > 1).Select(g => g.Key.ToString()).ToList();
         Check(duplicated.Count == 0, $"{label}: 캐릭터 블럭 겹침 없음 {(duplicated.Count > 0 ? string.Join(",", duplicated) : string.Empty)}");
 
         var invalid = alive.Where(e => battle.Context.IsValidBlock(e.BlockIndex) is false).Select(e => e.DisplayName).ToList();
         Check(invalid.Count == 0, $"{label}: 모두 존재하는 블럭 위 {string.Join(",", invalid)}");
 
-        // 1차원 전장: 몬스터는 항상 플레이어 앞(오른쪽)에 있어야 플레이어 쪽으로 걸어온다.
-        var behind = AliveEnemies(battle).Where(e => e.BlockIndex <= battle.Player.BlockIndex).Select(e => e.DisplayName).ToList();
+        // 몬스터는 항상 플레이어 앞(오른쪽)에 있어야 플레이어 쪽으로 걸어온다. (다른 줄이면 같은 블럭까지는 허용)
+        var behind = AliveEnemies(battle).Where(e => e.BlockIndex < battle.Player.BlockIndex || (e.BlockIndex == battle.Player.BlockIndex && e.Lane == battle.Player.Lane)).Select(e => e.DisplayName).ToList();
         Check(behind.Count == 0, $"{label}: 몬스터가 플레이어 앞쪽에 있음 {string.Join(",", behind)}");
     }
 

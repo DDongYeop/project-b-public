@@ -14,4 +14,5 @@ public static class UIKey
     public const string PanelLobby = UIRoot + "Panel_Lobby.prefab";
     public const string PopupResult = UIRoot + "Popup_Result.prefab";
     public const string PopupPause = UIRoot + "Popup_Pause.prefab";
+    public const string PopupCheat = UIRoot + "Popup_Cheat.prefab";     // 에디터·DEV·QA만
 }

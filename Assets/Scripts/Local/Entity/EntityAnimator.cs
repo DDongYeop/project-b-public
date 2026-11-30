@@ -35,6 +35,29 @@ public class EntityAnimator
         spum.transform.localScale = scale;
     }
 
+    private const float JumpHeight = 0.8f;
+    private const float DuckScaleY = 0.6f;
+
+    private Vector3? basePosition;
+    private float? baseScaleY;
+
+    /// <summary>회피 자세 표시: 점프 = 위로 띄움, 숙이기 = 납작하게. None이면 원래대로.</summary>
+    public void SetPose(EvadeType pose)
+    {
+        if (spum == null)
+            return;
+
+        var visual = spum.transform;
+        basePosition ??= visual.localPosition;
+        baseScaleY ??= visual.localScale.y;
+
+        visual.localPosition = basePosition.Value + (pose == EvadeType.Jump ? Vector3.up * JumpHeight : Vector3.zero);
+
+        var scale = visual.localScale;
+        scale.y = baseScaleY.Value * (pose == EvadeType.Duck ? DuckScaleY : 1f);
+        visual.localScale = scale;
+    }
+
     public void Play(PlayerState state, int index = 0)
     {
         if (isReady is false || spum.StateAnimationPairs.TryGetValue(state.ToString(), out var clips) is false || clips.Count == 0)

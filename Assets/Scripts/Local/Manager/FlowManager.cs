@@ -82,6 +82,9 @@ public class FlowManager : IManager
         if (remain > 0f)
             await UniTask.Delay(TimeSpan.FromSeconds(remain), ignoreTimeScale: true);
 
+        if (Cheat.IsAvailable)
+            await UI.OpenUIAsync<UICheatPanel>(UIKey.PopupCheat);
+
         await GoTitle();
     }
 
@@ -92,6 +95,9 @@ public class FlowManager : IManager
         {
             UIKey.PanelTitle, UIKey.PanelLobby, UIKey.HUDBattle, UIKey.PopupResult, UIKey.PopupPause,
         };
+
+        if (Cheat.IsAvailable)
+            keys.Add(UIKey.PopupCheat);
 
         foreach (var entity in GlobalInfoStorage.GetAllEntityData())
             keys.Add(entity.PrefabAddress);
@@ -214,8 +220,12 @@ public class FlowManager : IManager
     private void OnBattleEnded(bool isVictory)
     {
         var battle = currentBattle;
+        StageReward reward = null;
         if (isVictory)
+        {
             GameManager.Instance.PlayerData.RecordStageClear(battleStage, battle?.Turn ?? 0);
+            reward = GameManager.Instance.PlayerData.GrantStageReward(battleStage);
+        }
 
         int totalWaves = battleStage != null ? GlobalInfoStorage.GetInfoStorage<StageWaveInfoStorage>().GetListByStageId(battleStage.Id).Count : 0;
         var player = battle?.Player;
@@ -229,10 +239,10 @@ public class FlowManager : IManager
             player != null ? player.Stats.CurrentHP : 0f,
             player != null ? player.Stats.MaxHP : 0f);
 
-        ShowResultAsync(result).Forget();
+        ShowResultAsync(result, reward).Forget();
     }
 
-    private async UniTaskVoid ShowResultAsync(BattleResult result)
+    private async UniTaskVoid ShowResultAsync(BattleResult result, StageReward reward)
     {
         await UniTask.Delay(TimeSpan.FromSeconds(ResultDelay), ignoreTimeScale: true);
         if (Screen != GameScreen.Battle)
@@ -241,7 +251,22 @@ public class FlowManager : IManager
         // 일시정지 팝업이 떠 있었다면 결과로 바꾼다
         SetPaused(false);
         var popup = await OpenPopup<UIResultPopup>(UIKey.PopupResult);
-        popup?.Show(result, RestartBattle, () => GoLobby().Forget());
+        var nextStage = result.IsVictory ? GetNextStage(battleStage) : null;
+        Action onNext = nextStage != null ? () => EnterBattle(nextStage).Forget() : null;
+        popup?.Show(result, reward, RestartBattle, () => GoLobby().Forget(), onNext);
+    }
+
+    /// <summary>Stage.csv 순서상 다음 스테이지 (없거나 잠겨 있으면 null)</summary>
+    private static StageData GetNextStage(StageData stage)
+    {
+        var stages = GlobalInfoStorage.GetAllStageData();
+        for (int i = 0; i < stages.Count - 1; i++)
+        {
+            if (stages[i] == stage)
+                return GameManager.Instance.PlayerData.IsStageUnlocked(stages[i + 1]) ? stages[i + 1] : null;
+        }
+
+        return null;
     }
 
     // ---------- 공통 ----------

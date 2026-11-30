@@ -2,8 +2,12 @@ Key,Value
 DefaultStageId,1
 DefaultPlayerEntityId,1
 HUDWaveIconAddress,
-WaveEnergy,5
+WaveEnergy,6
 KillEnergy,1
-TurnEnergy,1
+TurnEnergy,2
 MaxEnergy,10
 HandSize,4
+CardLevelPowerRate,0.1
+LaneCount,3
+LaneSpacing,3
+WaveClearHealRate,0.3

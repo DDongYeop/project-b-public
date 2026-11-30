@@ -76,7 +76,9 @@ public class LocalPlayerDataService : IPlayerDataService
     {
         data.Stages ??= new();
 
-        // 예) if (data.Version < 2) { ...; data.Version = 2; }
+        // v1 → v2: 골드·카드·덱이 생겼다. 비어 있으면 PlayerDataManager가 시작 카드를 채운다.
+        data.Cards ??= new();
+        data.Deck ??= new();
 
         data.Version = PlayerData.CurrentVersion;
     }

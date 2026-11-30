@@ -16,7 +16,7 @@ public enum LobbyTab
 
 /// <summary>
 /// 로비: 하단 탭으로 화면을 나눈다 (상점 / 덱 / 전투 / 도감 / 이벤트).
-/// 지금은 전투(스테이지 선택)만 열려 있고 나머지는 잠김 — 누르면 "준비 중" 안내만 띄운다.
+/// 지금은 전투(스테이지 선택)와 덱만 열려 있고 나머지는 잠김 — 누르면 "준비 중" 안내만 띄운다.
 /// </summary>
 public class UILobbyPanel : UIPanel
 {
@@ -26,6 +26,7 @@ public class UILobbyPanel : UIPanel
 
     [Header("Header")]
     [SerializeField] private TextMeshProUGUI headerTitle = null;
+    [SerializeField] private TextMeshProUGUI goldText = null;
     [SerializeField] private Button backButton = null;
 
     [Header("Tabs (LobbyTab 순서)")]
@@ -35,6 +36,9 @@ public class UILobbyPanel : UIPanel
     [Header("Battle Page")]
     [SerializeField] private RectTransform listContent = null;
     [SerializeField] private UIStageSlot stageSlotTemplate = null;
+
+    [Header("Deck Page")]
+    [SerializeField] private UIDeckPage deckPage = null;
 
     [Header("Toast")]
     [SerializeField] private CanvasGroup toastGroup = null;
@@ -57,7 +61,7 @@ public class UILobbyPanel : UIPanel
     };
 
     /// <summary>열린 탭. 콘텐츠가 생기면 여기서 푼다 (나중엔 진행도·서버 데이터 기준으로).</summary>
-    public static bool IsUnlocked(LobbyTab tab) => tab == LobbyTab.Battle;
+    public static bool IsUnlocked(LobbyTab tab) => tab is LobbyTab.Battle or LobbyTab.Deck;
 
     private void Awake()
     {
@@ -72,6 +76,9 @@ public class UILobbyPanel : UIPanel
             if (tabButtons[i] != null)
                 tabButtons[i].Initialize((LobbyTab)i, OnClickTab);
         }
+
+        if (deckPage != null)
+            deckPage.OnMessage += ShowToast;
 
         SetToastAlpha(0f);
         SelectTab(DefaultTab);
@@ -115,7 +122,12 @@ public class UILobbyPanel : UIPanel
         }
 
         if (headerTitle != null)
-            headerTitle.text = tab == LobbyTab.Battle ? "스테이지 선택" : GetTabName(tab);
+            headerTitle.text = tab switch
+            {
+                LobbyTab.Battle => "스테이지 선택",
+                LobbyTab.Deck => "덱 편성",
+                _ => GetTabName(tab),
+            };
     }
 
     // ---------- 전투 탭: 스테이지 목록 ----------
@@ -155,6 +167,27 @@ public class UILobbyPanel : UIPanel
             toastText.text = message;
         toastRemain = ToastSeconds;
         SetToastAlpha(1f);
+    }
+
+    protected override void BindUIEvnet()
+    {
+        if (GameManager.Instance == null)
+            return;
+
+        GameManager.Instance.PlayerData.OnChanged += RefreshGold;
+        RefreshGold();
+    }
+
+    protected override void UnBindUIEvnet()
+    {
+        if (GameManager.Instance != null)
+            GameManager.Instance.PlayerData.OnChanged -= RefreshGold;
+    }
+
+    private void RefreshGold()
+    {
+        if (goldText != null)
+            goldText.text = GameManager.Instance.PlayerData.Gold.ToString("N0");
     }
 
     private void Update()

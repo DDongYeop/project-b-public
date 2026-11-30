@@ -5,7 +5,7 @@ using Cysharp.Threading.Tasks;
 /// 플레이어 진행도(스테이지 클리어 기록) 조회·기록. 저장 방식은 IPlayerDataService가 맡는다.
 /// 스테이지 잠금 규칙: Stage.csv 순서대로, 첫 스테이지는 항상 열려 있고 나머지는 바로 앞 스테이지를 깨야 열린다.
 /// </summary>
-public class PlayerDataManager : IManager
+public partial class PlayerDataManager : IManager
 {
     private readonly IPlayerDataService service = new LocalPlayerDataService();
 
@@ -30,6 +30,8 @@ public class PlayerDataManager : IManager
     public async UniTask LoadAsync()
     {
         Data = await service.LoadAsync();
+        if (EnsureStarterCards())
+            SaveAsync().Forget();
         IsLoaded = true;
         OnChanged?.Invoke();
     }
@@ -100,6 +102,7 @@ public class PlayerDataManager : IManager
     {
         await service.DeleteAsync();
         Data = new PlayerData();
+        EnsureStarterCards();
         OnChanged?.Invoke();
     }
 }

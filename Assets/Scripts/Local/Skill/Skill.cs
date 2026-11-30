@@ -16,10 +16,18 @@ public class Skill
     public int Cost => Data.Cost;
     public string Name => Data.Name;
 
-    public Skill(SkillData data, EntityBaseFSM owner)
+    /// <summary>카드 레벨 1 = 1. 1레벨당 CardLevelPowerRate (10%)</summary>
+    public int Level { get; }
+
+    /// <summary>피해·회복 배율 (카드 레벨 보정). 몬스터 스킬은 1</summary>
+    public float PowerRate { get; }
+
+    public Skill(SkillData data, EntityBaseFSM owner, int level = 1, float powerRate = 1f)
     {
         Data = data;
         this.owner = owner;
+        Level = level;
+        PowerRate = powerRate;
     }
 
     /// <summary>주인의 턴이 끝날 때 호출</summary>
@@ -30,8 +38,9 @@ public class Skill
     }
 
     /// <summary>
-    /// AI용: 지금 쓰면 의미가 있는가.
-    /// 이동은 비어 있는 앞 블럭이 있을 때, 그 외는 가장 가까운 적이 사거리 안에 있을 때.
+    /// 지금 쓰면 의미가 있는가. (몬스터 AI가 고를 때, 플레이어 이동 카드가 헛돌지 않게 막을 때)
+    /// 이동: 첫 이동 효과의 목적지 칸이 비어 있을 때 (앞뒤 이동 / 줄 이동 / 적 줄 따라가기).
+    /// 그 외: 같은 줄의 가장 가까운 적이 사거리 안에 있을 때.
     /// </summary>
     public bool CanUse()
     {
@@ -40,12 +49,41 @@ public class Skill
             return false;
 
         if (Data.SkillType == SkillType.Move)
-            return context.IsWalkable(owner.BlockIndex + BattleContext.GetForward(owner.Team));
+            return CanMove(context);
 
         if (TargetResolver.TryGetNearestEnemy(owner, out _, out var distance) is false)
             return false;
 
         return Data.Range <= 0 || distance <= Data.Range;
+    }
+
+    private bool CanMove(BattleContext context)
+    {
+        var effect = FindFirstMoveEffect();
+        if (effect == null)
+            return false;
+
+        if (effect.EffectType == InstantEffectType.LaneShift)
+            return InstantEffectExecutor.TryGetLaneShiftDestination(owner, (int)effect.Value, out _);
+
+        int step = BattleContext.GetForward(owner.Team) * (effect.Value >= 0 ? 1 : -1);
+        return context.IsWalkable(owner.BlockIndex + step, owner.Lane);
+    }
+
+    /// <summary>순서도에서 처음 나오는 자기 이동 효과 (Move / LaneShift)</summary>
+    private SkillInstantEffectData FindFirstMoveEffect()
+    {
+        foreach (var step in GlobalInfoStorage.GetInfoStorage<SkillFlowStepInfoStorage>().GetListBySkillId(Data.Id))
+        {
+            if (step.TaskType != SkillTaskType.Instant)
+                continue;
+
+            var effect = GlobalInfoStorage.GetSkillInstantEffectData(step.EffectId);
+            if (effect != null && effect.Target == SkillTargetType.Self && effect.EffectType is InstantEffectType.Move or InstantEffectType.LaneShift)
+                return effect;
+        }
+
+        return null;
     }
 
     /// <summary>쿨타임을 다시 걸고 순서도를 끝까지 실행한다.</summary>
