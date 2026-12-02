@@ -3,34 +3,21 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEditor;
+using UnityEditor.Callbacks;
 using UnityEngine;
 using UnityEngine.Networking;
 
 /// <summary>
-/// 구글 시트 → CSV 가져오기. 메뉴 Tools > Project B > Table.
-/// 설정: Tools/SheetSync/config.json (시트 ID, 탭 이름·gid → Assets/Data/Table/{탭 이름}.csv)
+/// 구글 시트 → CSV + C# 데이터 클래스. 메뉴 Tools > Project B > Table.
+/// 실제 변환은 SheetSyncCore (GitHub Actions도 같은 코드를 쓴다). 설정: Tools/SheetSync/config.json
 /// 시트는 "링크가 있는 사람은 보기 가능"이어야 한다 (CSV 내보내기 주소로 읽는다).
-/// 같은 설정을 GitHub Actions(Tools/SheetSync/pull.sh)도 쓴다.
+/// 생성 코드가 바뀌면 컴파일이 끝난 뒤 테이블 검사를 한다.
 /// </summary>
 public static class SheetSyncMenu
 {
     private const string ConfigPath = "Tools/SheetSync/config.json";
+    private const string PendingValidationKey = "ProjectB.SheetSync.PendingValidation";
     private const int TimeoutSeconds = 30;
-
-    [Serializable]
-    private class Config
-    {
-        public string spreadsheetId;
-        public string outputDir;
-        public Table[] tables;
-    }
-
-    [Serializable]
-    private class Table
-    {
-        public string sheet;
-        public long gid;
-    }
 
     [MenuItem("Tools/Project B/Table/Pull From Google Sheets", priority = 0)]
     public static void Pull()
@@ -38,44 +25,45 @@ public static class SheetSyncMenu
         if (TryLoadConfig(out var config) is false)
             return;
 
-        var changed = new List<string>();
-        var errors = new List<string>();
+        SheetSyncCore.Result result;
         try
         {
-            for (int i = 0; i < config.tables.Length; i++)
+            int index = 0;
+            result = SheetSyncCore.Build(config, GetProjectRoot(), table =>
             {
-                var table = config.tables[i];
-                if (EditorUtility.DisplayCancelableProgressBar("구글 시트 가져오기", table.sheet, (float)i / config.tables.Length))
-                {
-                    errors.Add("취소됨");
-                    break;
-                }
-
-                if (TryDownload(config.spreadsheetId, table.gid, out var csv, out var error) is false)
-                {
-                    errors.Add($"{table.sheet}: {error}");
-                    continue;
-                }
-
-                var path = Path.Combine(GetProjectRoot(), config.outputDir, table.sheet + ".csv");
-                var old = File.Exists(path) ? File.ReadAllText(path) : null;
-                if (old == csv)
-                    continue;
-
-                File.WriteAllText(path, csv, new UTF8Encoding(false));
-                changed.Add(table.sheet);
-            }
+                EditorUtility.DisplayProgressBar("구글 시트 가져오기", table.sheet, (float)index++ / config.tables.Length);
+                return Download(config.spreadsheetId, table.gid);
+            });
         }
         finally
         {
             EditorUtility.ClearProgressBar();
         }
 
+        if (result.Errors.Count > 0)
+        {
+            foreach (var error in result.Errors)
+                Debug.LogError($"[SheetSync] {error}");
+            EditorUtility.DisplayDialog("구글 시트 가져오기", $"실패 {result.Errors.Count}개 — 아무 파일도 바꾸지 않았습니다.\n\n{string.Join("\n", result.Errors)}", "확인");
+            return;
+        }
+
+        var changed = SheetSyncCore.Apply(config, result, GetProjectRoot());
+        Debug.Log($"[SheetSync] 바뀐 파일 {changed.Count}개{(changed.Count > 0 ? ":\n" + string.Join("\n", changed) : string.Empty)}");
+
+        bool codeChanged = changed.Exists(path => path.Contains(".cs"));
+        if (codeChanged)
+        {
+            // 생성 코드가 바뀌었으면 컴파일 후 검사 (AfterReload)
+            SessionState.SetString(PendingValidationKey, string.Join("\n", changed));
+            AssetDatabase.Refresh();
+            return;
+        }
+
         if (changed.Count > 0)
             AssetDatabase.Refresh();
 
-        var validationErrors = Validate(config);
-        Report(changed, errors, validationErrors);
+        ValidateAndReport(changed);
     }
 
     [MenuItem("Tools/Project B/Table/Open Google Sheet", priority = 1)]
@@ -85,13 +73,23 @@ public static class SheetSyncMenu
             Application.OpenURL($"https://docs.google.com/spreadsheets/d/{config.spreadsheetId}/edit");
     }
 
+    [DidReloadScripts]
+    private static void AfterReload()
+    {
+        var pending = SessionState.GetString(PendingValidationKey, null);
+        if (pending == null)
+            return;
+
+        SessionState.EraseString(PendingValidationKey);
+        // 리로드 직후에는 에디터가 바쁘다. 다음 프레임에 검사.
+        EditorApplication.delayCall += () => ValidateAndReport(new List<string>(pending.Split('\n')));
+    }
+
     // ---------- 내부 ----------
 
-    private static bool TryDownload(string spreadsheetId, long gid, out string csv, out string error)
+    private static string Download(string spreadsheetId, long gid)
     {
-        csv = null;
-        var url = $"https://docs.google.com/spreadsheets/d/{spreadsheetId}/export?format=csv&gid={gid}";
-        using var request = UnityWebRequest.Get(url);
+        using var request = UnityWebRequest.Get(SheetSyncCore.GetExportUrl(spreadsheetId, gid));
         request.timeout = TimeoutSeconds;
         var operation = request.SendWebRequest();
         while (operation.isDone is false)
@@ -99,74 +97,44 @@ public static class SheetSyncMenu
 
         if (request.result != UnityWebRequest.Result.Success)
         {
-            error = $"{request.responseCode} {request.error}";
-            return false;
+            var hint = request.responseCode is 401 or 403 ? " — 시트 공유를 '링크가 있는 모든 사용자 · 뷰어'로 설정하세요." : string.Empty;
+            throw new Exception($"{request.responseCode} {request.error}{hint}");
         }
 
         var text = request.downloadHandler.text ?? string.Empty;
         var contentType = request.GetResponseHeader("Content-Type") ?? string.Empty;
         if (contentType.Contains("text/html") || text.TrimStart().StartsWith("<"))
-        {
-            error = "CSV 대신 웹페이지가 왔습니다. 시트 공유가 '링크가 있는 사람은 보기 가능'인지 확인하세요.";
-            return false;
-        }
+            throw new Exception("CSV 대신 웹페이지가 왔습니다. 시트 공유 설정을 확인하세요.");
 
-        csv = Normalize(text);
-        error = null;
-        return true;
+        return text;
     }
 
-    /// <summary>BOM 제거, 줄바꿈 LF, 끝에 줄바꿈 하나 (git diff가 깔끔하도록)</summary>
-    private static string Normalize(string text)
+    private static void ValidateAndReport(List<string> changed)
     {
-        if (text.Length > 0 && text[0] == '﻿')
-            text = text.Substring(1);
-
-        text = text.Replace("\r\n", "\n").Replace("\r", "\n").TrimEnd('\n');
-        return text + "\n";
-    }
-
-    private static List<string> Validate(Config config)
-    {
-        // 플레이 중: 게임이 쓰는 로더(Addressables)를 그대로 두고 다시 읽는다. 검사 결과는 TableManager가 Console에 남긴다.
+        var validationErrors = new List<string>();
         if (Application.isPlaying)
         {
+            // 플레이 중: 게임이 쓰는 로더를 그대로 두고 다시 읽는다. 검사 결과는 TableManager가 Console에 남긴다.
             if (GameManager.Instance != null)
                 GameManager.Instance.Table.Reload();
-            return new List<string>();
         }
-
-        GlobalInfoStorage.InitializeFromDirectory(Path.Combine(GetProjectRoot(), config.outputDir));
-        GlobalInfoStorage.LoadAll();
-        return GlobalInfoStorage.Validate();
-    }
-
-    private static void Report(List<string> changed, List<string> errors, List<string> validationErrors)
-    {
-        var builder = new StringBuilder();
-        builder.AppendLine(changed.Count > 0 ? $"바뀐 테이블 {changed.Count}개: {string.Join(", ", changed)}" : "바뀐 테이블 없음");
-
-        if (errors.Count > 0)
+        else if (TryLoadConfig(out var config))
         {
-            builder.AppendLine($"\n가져오기 실패 {errors.Count}개:");
-            foreach (var error in errors)
-                builder.AppendLine($" - {error}");
+            GlobalInfoStorage.InitializeFromDirectory(Path.Combine(GetProjectRoot(), config.outputDir));
+            GlobalInfoStorage.LoadAll();
+            validationErrors = GlobalInfoStorage.Validate();
         }
 
+        var builder = new StringBuilder();
+        builder.AppendLine(changed.Count > 0 ? $"바뀐 파일 {changed.Count}개:\n{string.Join("\n", changed)}" : "바뀐 파일 없음");
         builder.AppendLine(validationErrors.Count > 0 ? $"\n테이블 검사 에러 {validationErrors.Count}개 (Console 참고)" : "\n테이블 검사 통과");
         foreach (var error in validationErrors)
             Debug.LogError($"[SheetSync] {error}");
 
-        var message = builder.ToString();
-        if (errors.Count > 0 || validationErrors.Count > 0)
-            Debug.LogWarning($"[SheetSync] {message}");
-        else
-            Debug.Log($"[SheetSync] {message}");
-
-        EditorUtility.DisplayDialog("구글 시트 가져오기", message, "확인");
+        EditorUtility.DisplayDialog("구글 시트 가져오기", builder.ToString(), "확인");
     }
 
-    private static bool TryLoadConfig(out Config config)
+    private static bool TryLoadConfig(out SheetSyncCore.Config config)
     {
         config = null;
         var path = Path.Combine(GetProjectRoot(), ConfigPath);
@@ -176,7 +144,7 @@ public static class SheetSyncMenu
             return false;
         }
 
-        config = JsonUtility.FromJson<Config>(File.ReadAllText(path));
+        config = JsonUtility.FromJson<SheetSyncCore.Config>(File.ReadAllText(path));
         if (config == null || string.IsNullOrEmpty(config.spreadsheetId) || config.tables == null || config.tables.Length == 0)
         {
             EditorUtility.DisplayDialog("구글 시트 가져오기", $"설정 파일 형식이 잘못됐습니다: {ConfigPath}", "확인");

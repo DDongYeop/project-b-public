@@ -1,4 +1,4 @@
-// 값은 Card.csv / CardLevel.csv의 Rarity 컬럼에 이름 그대로 쓰인다.
+// 값은 Card / CardLevel 탭의 Rarity 컬럼에 이름 그대로 쓰인다.
 public enum CardRarity
 {
     None = 0,
@@ -9,21 +9,27 @@ public enum CardRarity
 }
 
 /// <summary>
-/// 플레이어가 덱에 넣을 수 있는 카드 (Card.csv). Id = Skill.csv의 Id (카드가 하는 일은 스킬이 정한다).
+/// 플레이어가 덱에 넣을 수 있는 카드 (Card 탭). Id = Skill의 Id (카드가 하는 일은 스킬이 정한다).
 /// </summary>
 [Table("Card.csv")]
 public class CardData : ITableValidatable
 {
+    // <sheet-sync tab="Card"> 구글 시트에서 자동 생성 — 이 사이는 직접 고치지 말 것
+    /// <summary>스킬 Id (카드가 하는 일)</summary>
     [TableRef(typeof(SkillData))] public int Id;
-    public CardRarity Rarity = CardRarity.None;
 
-    /// <summary>이 스테이지를 클리어하면 보상으로 나오기 시작한다. 0 = 처음부터</summary>
+    /// <summary>Common · Rare · Epic · Legendary</summary>
+    public CardRarity Rarity;
+
+    /// <summary>이 스테이지를 깨면 보상으로 나옴 (0 = 처음부터)</summary>
     public int UnlockStageId;
 
-    /// <summary>처음 시작할 때 갖고 있는 카드 (시작 덱)</summary>
+    /// <summary>시작할 때 갖고 있는 카드</summary>
     public bool IsStarter;
 
+    /// <summary>카드 설명</summary>
     public string Description = string.Empty;
+    // </sheet-sync>
 
     public SkillData Skill => GlobalInfoStorage.GetSkillData(Id);
 
@@ -40,16 +46,25 @@ public class CardData : ITableValidatable
 }
 
 /// <summary>
-/// 카드 레벨업 비용 (CardLevel.csv). Level에서 Level+1로 올릴 때 필요한 카드 장수와 골드.
+/// 카드 레벨업 비용 (CardLevel 탭). Level에서 Level+1로 올릴 때 필요한 카드 장수와 골드.
 /// 등급별로 마지막 행의 Level+1이 최대 레벨이다.
 /// </summary>
 [Table("CardLevel.csv")]
 public class CardLevelData : ITableValidatable
 {
-    public CardRarity Rarity = CardRarity.None;
+    // <sheet-sync tab="CardLevel"> 구글 시트에서 자동 생성 — 이 사이는 직접 고치지 말 것
+    /// <summary>등급</summary>
+    public CardRarity Rarity;
+
+    /// <summary>현재 레벨 (이 레벨 → 다음 레벨 비용)</summary>
     public int Level;
+
+    /// <summary>필요한 카드 장수</summary>
     public int RequiredCards;
+
+    /// <summary>필요한 골드</summary>
     public int Gold;
+    // </sheet-sync>
 
     public string Validate() => Rarity == CardRarity.None || Level < 1 ? "invalid Rarity or Level" : null;
 }

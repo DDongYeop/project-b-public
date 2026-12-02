@@ -1,21 +1,22 @@
 {
   "spreadsheetId": "1Q62U5XEuYI4tRqU7q-O05av9SwXgudLj6sm0WJmddt8",
   "outputDir": "Assets/Data/Table",
+  "defaultClassDir": "Assets/Scripts/Data",
   "tables": [
-    { "sheet": "ProjectSetting", "gid": 0 },
-    { "sheet": "Stage", "gid": 1 },
-    { "sheet": "StageWave", "gid": 2 },
-    { "sheet": "StageWaveMonster", "gid": 3 },
-    { "sheet": "StagePlatform", "gid": 4 },
-    { "sheet": "Entity", "gid": 5 },
-    { "sheet": "EntityStat", "gid": 6 },
-    { "sheet": "EntitySkill", "gid": 7 },
-    { "sheet": "Skill", "gid": 8 },
-    { "sheet": "SkillFlow", "gid": 9 },
-    { "sheet": "SkillInstantEffect", "gid": 10 },
-    { "sheet": "SkillStatChangeEffect", "gid": 11 },
-    { "sheet": "Card", "gid": 12 },
-    { "sheet": "CardLevel", "gid": 13 },
-    { "sheet": "Status", "gid": 14 }
+    { "sheet": "ProjectSetting", "gid": 0, "kind": "keyvalue" },
+    { "sheet": "Stage", "gid": 1, "classFile": "Assets/Scripts/Data/Stage/StageData.cs" },
+    { "sheet": "StageWave", "gid": 2, "classFile": "Assets/Scripts/Data/Stage/StageWaveData.cs" },
+    { "sheet": "StageWaveMonster", "gid": 3, "classFile": "Assets/Scripts/Data/Stage/StageWaveData.cs" },
+    { "sheet": "StagePlatform", "gid": 4, "classFile": "Assets/Scripts/Data/Stage/StageDataContainer.cs" },
+    { "sheet": "Entity", "gid": 5, "classFile": "Assets/Scripts/Data/Entity/EntityData.cs" },
+    { "sheet": "EntityStat", "gid": 6, "className": "EntityStatValueData", "classFile": "Assets/Scripts/Data/Entity/EntityData.cs" },
+    { "sheet": "EntitySkill", "gid": 7, "classFile": "Assets/Scripts/Data/Entity/EntityData.cs" },
+    { "sheet": "Skill", "gid": 8, "classFile": "Assets/Scripts/Data/Skill/SkillData.cs" },
+    { "sheet": "SkillFlow", "gid": 9, "className": "SkillFlowStepData", "classFile": "Assets/Scripts/Data/Skill/SkillFlowStepData.cs" },
+    { "sheet": "SkillInstantEffect", "gid": 10, "classFile": "Assets/Scripts/Data/Skill/SkillEffectData.cs" },
+    { "sheet": "SkillStatChangeEffect", "gid": 11, "classFile": "Assets/Scripts/Data/Skill/SkillEffectData.cs" },
+    { "sheet": "Card", "gid": 12, "classFile": "Assets/Scripts/Data/Card/CardData.cs" },
+    { "sheet": "CardLevel", "gid": 13, "classFile": "Assets/Scripts/Data/Card/CardData.cs" },
+    { "sheet": "Status", "gid": 14, "className": "StatDefinition", "classFile": "Assets/Scripts/Data/Entity/StatDefinition.cs" }
   ]
 }

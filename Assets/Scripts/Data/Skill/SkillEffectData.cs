@@ -21,45 +21,61 @@ public enum InstantEffectType
 }
 
 /// <summary>
-/// 즉발 효과 (SkillInstantEffect.csv). 피해·회복·이동처럼 한 번에 끝나는 효과.
+/// 즉발 효과 (SkillInstantEffect 탭). 피해·회복·이동처럼 한 번에 끝나는 효과.
 /// </summary>
 [Table("SkillInstantEffect.csv")]
 public class SkillInstantEffectData : ITableValidatable
 {
+    // <sheet-sync tab="SkillInstantEffect"> 구글 시트에서 자동 생성 — 이 사이는 직접 고치지 말 것
     public int Id;
-    public InstantEffectType EffectType = InstantEffectType.None;
-    public DamageType DamageType = DamageType.Normal;
-    public SkillTargetType Target = SkillTargetType.None;
 
-    /// <summary>범위(블럭 수). 기준 대상에서 앞뒤로 이 거리 안에 있는 같은 편도 맞는다. 0이면 기준 대상 1명.</summary>
+    /// <summary>Damage · Heal · Move · LaneShift · Evade</summary>
+    public InstantEffectType EffectType;
+
+    /// <summary>Normal · Skill (비우면 Normal)</summary>
+    public DamageType DamageType = DamageType.Normal;
+
+    /// <summary>대상</summary>
+    public SkillTargetType Target;
+
+    /// <summary>범위 (기준 대상 주변 블럭·줄 수. 0 = 1명)</summary>
     public int Area;
 
+    /// <summary>값 (Damage 배율 · Heal 공격력 비율 · Move 칸 수 · LaneShift +1/-1/0 · Evade 1 점프/2 숙이기)</summary>
     public float Value;
+    // </sheet-sync>
 
     public string Validate()
         => EffectType == InstantEffectType.None || Target == SkillTargetType.None ? "invalid EffectType or Target" : null;
 }
 
 /// <summary>
-/// 스탯 변경 효과 (SkillStatChangeEffect.csv). 버프·디버프.
+/// 스탯 변경 효과 (SkillStatChangeEffect 탭). 버프·디버프.
 /// </summary>
 [Table("SkillStatChangeEffect.csv")]
 public class SkillStatChangeEffectData : ITableValidatable
 {
+    // <sheet-sync tab="SkillStatChangeEffect"> 구글 시트에서 자동 생성 — 이 사이는 직접 고치지 말 것
     public int Id;
-    public SkillTargetType Target = SkillTargetType.None;
 
-    /// <summary>범위(블럭 수). SkillInstantEffectData.Area와 같다.</summary>
+    /// <summary>대상</summary>
+    public SkillTargetType Target;
+
+    /// <summary>범위 (SkillInstantEffect와 같음)</summary>
     public int Area;
 
-    public StatType StatType = StatType.None;
+    /// <summary>스탯</summary>
+    public StatType StatType;
+
+    /// <summary>Base는 더하기 · 그 외는 비율</summary>
     public StatStage StatStage = StatStage.Base;
 
-    /// <summary>Base 단계는 더할 값, 그 외 단계는 비율(0.2 = +20%)</summary>
+    /// <summary>값 (Bonus 0.2 = +20%)</summary>
     public float Value;
 
-    /// <summary>지속 턴 수. 대상의 턴이 끝날 때마다 1씩 줄어든다. 0 이하면 해제될 때까지 유지 (패시브용)</summary>
+    /// <summary>지속 턴 (대상 턴 끝마다 -1. 0 이하 = 영구 · 패시브용)</summary>
     public int Duration;
+    // </sheet-sync>
 
     public string Validate()
         => Target == SkillTargetType.None || StatType == StatType.None ? "invalid Target or StatType" : null;

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 구글 시트 → CSV + C# 생성 (GitHub Actions용). 변환 코드는 Unity와 같은 SheetSyncCore.cs를 그대로 쓴다. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Assets/Scripts/Editor/SheetSync/SheetSyncCore.cs" Link="SheetSyncCore.cs" />
+  </ItemGroup>
+</Project>

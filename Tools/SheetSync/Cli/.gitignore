@@ -1,0 +1,4 @@
+bin/
+obj/
+# 루트 .gitignore가 *.csproj(Unity 자동 생성)를 무시하지만, 이 CLI 프로젝트 파일은 저장소에 있어야 한다
+!SheetSync.Cli.csproj

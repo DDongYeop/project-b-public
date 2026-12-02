@@ -1,5 +1,6 @@
-# 구글 시트 → CSV 자동 동기화.
+# 구글 시트 → CSV + C# 데이터 클래스(필드 구역) 자동 동기화.
 # 매시간(그리고 Actions 탭의 Run workflow 버튼으로) 시트를 받아, 바뀐 게 있으면 지정한 브랜치에 커밋한다.
+# 변환은 Unity 메뉴와 같은 코드(Assets/Scripts/Editor/SheetSync/SheetSyncCore.cs)를 Tools/SheetSync/Cli로 돌린다.
 #
 # 설정 (선택): 저장소 Variables
 #   SHEETS_BRANCH = 올릴 브랜치 (기본 data/sheets)
@@ -34,20 +35,27 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
 
-      - name: Pull sheets
-        run: bash Tools/SheetSync/pull.sh
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Pull sheets (CSV + C#)
+        run: dotnet run --project Tools/SheetSync/Cli -c Release -- "$GITHUB_WORKSPACE"
 
       - name: Commit and push
         run: |
-          if git diff --quiet -- "$(jq -r '.outputDir' Tools/SheetSync/config.json)"; then
+          # CSV 폴더 + 클래스 파일들 (config.json의 classFile, 새 탭은 defaultClassDir)
+          jq -r '[.outputDir, .defaultClassDir] + [.tables[].classFile // empty] | unique | .[]' Tools/SheetSync/config.json | xargs git add -A --
+          if git diff --cached --quiet; then
             echo "바뀐 내용 없음"
             exit 0
           fi
 
+          FILES="$(git diff --cached --name-only | sed 's/^/- /')"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A "$(jq -r '.outputDir' Tools/SheetSync/config.json)"
-          git commit -m "data: 구글 시트 동기화" -m "$(git diff --cached --name-only | sed 's/^/- /')"
+          git commit -m "data: 구글 시트 동기화" -m "$FILES"
 
           if [ "$TARGET_BRANCH" = "$BASE_BRANCH" ]; then
             git push origin "HEAD:$BASE_BRANCH"

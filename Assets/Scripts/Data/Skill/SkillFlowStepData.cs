@@ -8,17 +8,28 @@ public enum SkillTaskType
 }
 
 /// <summary>
-/// 스킬 순서도의 한 칸 (SkillFlow.csv). 같은 스킬의 행은 CSV 줄 순서대로 실행된다.
+/// 스킬 순서도의 한 칸 (SkillFlow 탭). 같은 스킬의 행은 줄 순서대로 실행된다.
 /// EffectId는 TaskType에 따라 Instant/StatChange 이펙트 테이블의 Id.
 /// </summary>
 [Table("SkillFlow.csv")]
 public class SkillFlowStepData : ITableValidatable
 {
+    // <sheet-sync tab="SkillFlow"> 구글 시트에서 자동 생성 — 이 사이는 직접 고치지 말 것
+    /// <summary>스킬</summary>
     [TableRef(typeof(SkillData))] public int SkillId;
+
+    /// <summary>순서 (같은 스킬은 줄 순서대로 실행)</summary>
     public int Step;
-    public SkillTaskType TaskType = SkillTaskType.None;
+
+    /// <summary>Instant · StatChange · Delay</summary>
+    public SkillTaskType TaskType;
+
+    /// <summary>효과 Id (TaskType에 맞는 효과 탭)</summary>
     public int EffectId;
+
+    /// <summary>Delay일 때 대기(초)</summary>
     public float Delay;
+    // </sheet-sync>
 
     public string Validate()
     {
