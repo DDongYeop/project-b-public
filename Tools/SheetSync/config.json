@@ -1,0 +1,21 @@
+{
+  "spreadsheetId": "1Q62U5XEuYI4tRqU7q-O05av9SwXgudLj6sm0WJmddt8",
+  "outputDir": "Assets/Data/Table",
+  "tables": [
+    { "sheet": "ProjectSetting", "gid": 0 },
+    { "sheet": "Stage", "gid": 1 },
+    { "sheet": "StageWave", "gid": 2 },
+    { "sheet": "StageWaveMonster", "gid": 3 },
+    { "sheet": "StagePlatform", "gid": 4 },
+    { "sheet": "Entity", "gid": 5 },
+    { "sheet": "EntityStat", "gid": 6 },
+    { "sheet": "EntitySkill", "gid": 7 },
+    { "sheet": "Skill", "gid": 8 },
+    { "sheet": "SkillFlow", "gid": 9 },
+    { "sheet": "SkillInstantEffect", "gid": 10 },
+    { "sheet": "SkillStatChangeEffect", "gid": 11 },
+    { "sheet": "Card", "gid": 12 },
+    { "sheet": "CardLevel", "gid": 13 },
+    { "sheet": "Status", "gid": 14 }
+  ]
+}

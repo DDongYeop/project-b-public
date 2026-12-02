@@ -1,0 +1,61 @@
+# 구글 시트 → CSV 자동 동기화.
+# 매시간(그리고 Actions 탭의 Run workflow 버튼으로) 시트를 받아, 바뀐 게 있으면 지정한 브랜치에 커밋한다.
+#
+# 설정 (선택): 저장소 Variables
+#   SHEETS_BRANCH = 올릴 브랜치 (기본 data/sheets)
+#     - main(기본 브랜치)이면 main 위에 바로 커밋
+#     - 그 외면 "최신 main + 시트 변경"으로 그 브랜치를 매번 새로 맞춘다 (강제 푸시)
+# 자세한 내용: Tools/SheetSync/README.md
+
+name: Sync Google Sheets
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
+
+concurrency:
+  group: sync-google-sheets
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TARGET_BRANCH: ${{ vars.SHEETS_BRANCH || 'data/sheets' }}
+      BASE_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Checkout (기본 브랜치 최신)
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Pull sheets
+        run: bash Tools/SheetSync/pull.sh
+
+      - name: Commit and push
+        run: |
+          if git diff --quiet -- "$(jq -r '.outputDir' Tools/SheetSync/config.json)"; then
+            echo "바뀐 내용 없음"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A "$(jq -r '.outputDir' Tools/SheetSync/config.json)"
+          git commit -m "data: 구글 시트 동기화" -m "$(git diff --cached --name-only | sed 's/^/- /')"
+
+          if [ "$TARGET_BRANCH" = "$BASE_BRANCH" ]; then
+            git push origin "HEAD:$BASE_BRANCH"
+          else
+            git push --force origin "HEAD:refs/heads/$TARGET_BRANCH"
+          fi
+
+          {
+            echo "### 구글 시트 동기화 → \`$TARGET_BRANCH\`"
+            git show --stat --format="%h %s" HEAD | tail -n +2
+          } >> "$GITHUB_STEP_SUMMARY"
