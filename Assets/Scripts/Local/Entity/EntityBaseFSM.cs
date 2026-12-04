@@ -175,7 +175,7 @@ public class EntityBaseFSM : MonoBehaviour
     public void SetEvade(EvadeType evade)
     {
         Evade = evade;
-        animator.SetPose(evade);
+        animator.SetPose(evade, destroyCancellationToken);
         Log.Info(LogCategory.Battle, $"{DisplayName} evade: {evade}");
     }
 
@@ -185,7 +185,7 @@ public class EntityBaseFSM : MonoBehaviour
             return;
 
         Evade = EvadeType.None;
-        animator.SetPose(EvadeType.None);
+        animator.SetPose(EvadeType.None, destroyCancellationToken);
     }
 
     /// <summary>이 거리에서 날아온 공격을 피하는가. 점프 = 붙어서(1칸 이내) 하는 공격, 숙이기 = 떨어져서(2칸 이상) 하는 공격</summary>
@@ -239,17 +239,24 @@ public class EntityBaseFSM : MonoBehaviour
         if (result.IsMiss)
         {
             Log.Info(LogCategory.Battle, $"{attackerName} → {DisplayName}: Miss");
+            BattleEvents.RaiseDamaged(this, attacker, result);
             return;
         }
 
         if (Team == Team.Player && Cheat.IsGodMode)
         {
             Log.Info(LogCategory.Battle, $"{attackerName} → {DisplayName}: {result.Damage} (무적 치트로 무시)");
+            BattleEvents.RaiseBlocked(this);
             return;
         }
 
         stats.TakeDamage(result.Damage);
         Log.Info(LogCategory.Battle, $"{attackerName} → {DisplayName}: {result.Damage}{(result.IsCritical ? " (Crit)" : string.Empty)}  HP {stats.CurrentHP}/{stats.MaxHP}");
+
+        // 맞은 쪽은 공격자 반대 방향으로 살짝 밀린다
+        int away = attacker != null && attacker.transform.position.x > transform.position.x ? -1 : 1;
+        animator.PlayHit(away, destroyCancellationToken);
+        BattleEvents.RaiseDamaged(this, attacker, result);
 
         if (stats.IsDead)
             Die();
@@ -269,15 +276,21 @@ public class EntityBaseFSM : MonoBehaviour
 
         Log.Info(LogCategory.Battle, $"{DisplayName} dead");
         OnDead?.Invoke(this);
+        BattleEvents.RaiseDied(this);
 
         animator.Play(PlayerState.DEATH);
         HideAfterDeath().Forget();
     }
 
-    /// <summary>사망 애니메이션을 보여준 뒤 숨긴다. (해제는 Stage가 한다)</summary>
+    /// <summary>사망 애니메이션을 보여주고 서서히 사라진 뒤 숨긴다. (해제는 Stage가 한다)</summary>
     private async UniTaskVoid HideAfterDeath()
     {
-        if (await UniTask.Delay(TimeSpan.FromSeconds(DeathHideDelay), cancellationToken: destroyCancellationToken).SuppressCancellationThrow())
+        const float FadeDuration = 0.4f;
+        if (await UniTask.Delay(TimeSpan.FromSeconds(DeathHideDelay - FadeDuration), cancellationToken: destroyCancellationToken).SuppressCancellationThrow())
+            return;
+
+        await animator.FadeOut(FadeDuration, destroyCancellationToken);
+        if (this == null)
             return;
 
         gameObject.SetActive(false);

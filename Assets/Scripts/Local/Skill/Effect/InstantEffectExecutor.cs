@@ -27,6 +27,7 @@ public static class InstantEffectExecutor
                     if (target != caster && target.IsEvading(TargetResolver.GetDistance(caster, target)))
                     {
                         Log.Info(LogCategory.Battle, $"{caster.DisplayName} → {target.DisplayName}: 회피 ({target.Evade})");
+                        BattleEvents.RaiseEvaded(target, target.Evade);
                         continue;
                     }
 
@@ -34,7 +35,9 @@ public static class InstantEffectExecutor
                     target.ApplyDamage(result, caster);
                     break;
                 case InstantEffectType.Heal:
+                    float before = target.Stats.CurrentHP;
                     target.Stats.Heal(caster.Stats.Get(StatType.Attack) * data.Value * powerRate);
+                    BattleEvents.RaiseHealed(target, target.Stats.CurrentHP - before);
                     break;
                 case InstantEffectType.Move:
                     Move(caster, target, (int)data.Value);

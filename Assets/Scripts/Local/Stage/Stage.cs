@@ -12,6 +12,7 @@ public partial class Stage : MonoBehaviour
     private readonly BattleContext battleContext = new();
     private BattleController battleController = null;
     private BattleCamera battleCamera = null;
+    private BattleFeedback battleFeedback = null;
     public BattleController BattleController => battleController;
 
     private byte waveIndex = 0;
@@ -59,6 +60,8 @@ public partial class Stage : MonoBehaviour
 
         GameManager.Instance.Stage.NotifyBattleStarted(battleController);
         battleCamera = new BattleCamera(Camera.main);
+        battleFeedback?.Dispose();
+        battleFeedback = new BattleFeedback(battleCamera, transform, destroyCancellationToken);
     }
 
     private void LateUpdate()
@@ -103,6 +106,9 @@ public partial class Stage : MonoBehaviour
 
     public void ReleaseStage()
     {
+        battleFeedback?.Dispose();
+        battleFeedback = null;
+
         // @Todo: 차후 Pooling으로 변경
         battleController?.EndBattle();
         battleController = null;
@@ -315,5 +321,11 @@ public partial class Stage : MonoBehaviour
         }
         
         enemyFSMList.Clear();
+    }
+
+    private void OnDestroy()
+    {
+        battleFeedback?.Dispose();
+        battleFeedback = null;
     }
 }

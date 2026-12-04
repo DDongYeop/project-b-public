@@ -14,6 +14,12 @@ public class BattleCamera
     private readonly Camera camera;
     private bool isFirstUpdate = true;
 
+    // 화면 흔들림: 매 프레임 지난 흔들림을 빼고 새 흔들림을 더한다 (위치 따라가기와 섞이지 않게)
+    private Vector3 shakeOffset;
+    private float shakeAmplitude;
+    private float shakeRemain;
+    private float shakeDuration;
+
     public BattleCamera(Camera camera)
     {
         this.camera = camera;
@@ -23,6 +29,9 @@ public class BattleCamera
     {
         if (camera == null || camera.orthographic is false || context == null)
             return;
+
+        camera.transform.position -= shakeOffset;
+        shakeOffset = Vector3.zero;
 
         if (TryGetVisibleRange(context, out int minBlock, out int maxBlock) is false)
             return;
@@ -40,6 +49,31 @@ public class BattleCamera
         position.x = Mathf.Lerp(position.x, targetX, t);
         camera.transform.position = position;
         camera.orthographicSize = Mathf.Lerp(camera.orthographicSize, targetSize, t);
+
+        UpdateShake();
+    }
+
+    /// <summary>화면을 흔든다. 이미 흔들리는 중이면 더 센 쪽을 쓴다. amplitude는 월드 단위.</summary>
+    public void Shake(float amplitude, float duration)
+    {
+        float current = shakeRemain > 0f ? shakeAmplitude * shakeRemain / shakeDuration : 0f;
+        if (amplitude < current)
+            return;
+
+        shakeAmplitude = amplitude;
+        shakeDuration = duration;
+        shakeRemain = duration;
+    }
+
+    private void UpdateShake()
+    {
+        if (shakeRemain <= 0f)
+            return;
+
+        shakeRemain -= Time.unscaledDeltaTime;
+        float strength = shakeAmplitude * Mathf.Clamp01(shakeRemain / shakeDuration);
+        shakeOffset = (Vector3)(Random.insideUnitCircle * strength);
+        camera.transform.position += shakeOffset;
     }
 
     private static bool TryGetVisibleRange(BattleContext context, out int minBlock, out int maxBlock)
