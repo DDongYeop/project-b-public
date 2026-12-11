@@ -76,8 +76,9 @@ public static class SheetSyncMenu
     [DidReloadScripts]
     private static void AfterReload()
     {
-        var pending = SessionState.GetString(PendingValidationKey, null);
-        if (pending == null)
+        // 키가 없어도 빈 문자열("")이 올 수 있다 → 빈 값이면 검사할 게 없다
+        var pending = SessionState.GetString(PendingValidationKey, string.Empty);
+        if (string.IsNullOrEmpty(pending))
             return;
 
         SessionState.EraseString(PendingValidationKey);
