@@ -220,12 +220,11 @@ public class FlowManager : IManager
     private void OnBattleEnded(bool isVictory)
     {
         var battle = currentBattle;
-        StageReward reward = null;
-        if (isVictory)
-        {
-            GameManager.Instance.PlayerData.RecordStageClear(battleStage, battle?.Turn ?? 0);
-            reward = GameManager.Instance.PlayerData.GrantStageReward(battleStage);
-        }
+
+        // 클리어 기록·보상은 API에 요청한다 (나중엔 서버). 결과 창을 띄우기 전까지 기다린다.
+        var clearRequest = isVictory
+            ? GameManager.Instance.PlayerData.ClearStageAsync(battleStage, battle?.Turn ?? 0)
+            : UniTask.FromResult<ApiResponse<StageReward>>(null);
 
         int totalWaves = battleStage != null ? GlobalInfoStorage.GetInfoStorage<StageWaveInfoStorage>().GetListByStageId(battleStage.Id).Count : 0;
         var player = battle?.Player;
@@ -239,12 +238,24 @@ public class FlowManager : IManager
             player != null ? player.Stats.CurrentHP : 0f,
             player != null ? player.Stats.MaxHP : 0f);
 
-        ShowResultAsync(result, reward).Forget();
+        ShowResultAsync(result, clearRequest).Forget();
     }
 
-    private async UniTaskVoid ShowResultAsync(BattleResult result, StageReward reward)
+    private async UniTaskVoid ShowResultAsync(BattleResult result, UniTask<ApiResponse<StageReward>> clearRequest)
     {
-        await UniTask.Delay(TimeSpan.FromSeconds(ResultDelay), ignoreTimeScale: true);
+        var delay = UniTask.Delay(TimeSpan.FromSeconds(ResultDelay), ignoreTimeScale: true);
+        var clear = await clearRequest;
+        await delay;
+
+        StageReward reward = null;
+        if (clear != null)
+        {
+            if (clear.IsSuccess)
+                reward = clear.Value;
+            else
+                Log.Error(LogCategory.System, $"스테이지 클리어 저장 실패: {clear.Error}");
+        }
+
         if (Screen != GameScreen.Battle)
             return;
 

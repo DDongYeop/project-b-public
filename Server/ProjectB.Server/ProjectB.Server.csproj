@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    project-b 게임 서버. 게임 규칙(PlayerRules)과 데이터 클래스는 Unity 코드를 그대로 컴파일한다 (아래 Shared).
+    → 클라이언트와 서버가 항상 같은 규칙으로 판정한다.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>ProjectB.Server</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.11" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+  </ItemGroup>
+
+  <!-- Unity 쪽 코드 공유 (UnityEngine을 쓰지 않는 파일만) -->
+  <ItemGroup>
+    <Compile Include="../../Assets/Scripts/Data/Table/TableAttributes.cs" Link="Shared/TableAttributes.cs" />
+    <Compile Include="../../Assets/Scripts/Data/Card/CardData.cs" Link="Shared/CardData.cs" />
+    <Compile Include="../../Assets/Scripts/Data/Skill/SkillData.cs" Link="Shared/SkillData.cs" />
+    <Compile Include="../../Assets/Scripts/Data/Stage/StageData.cs" Link="Shared/StageData.cs" />
+    <Compile Include="../../Assets/Scripts/Local/PlayerData/PlayerData.cs" Link="Shared/PlayerData.cs" />
+    <Compile Include="../../Assets/Scripts/Local/PlayerData/PlayerRules.cs" Link="Shared/PlayerRules.cs" />
+    <Compile Include="../../Assets/Scripts/Local/PlayerData/IGameTables.cs" Link="Shared/IGameTables.cs" />
+    <Compile Include="../../Assets/Scripts/Local/PlayerData/ApiResponse.cs" Link="Shared/ApiResponse.cs" />
+  </ItemGroup>
+
+  <!-- 게임 테이블(CSV)을 출력 폴더로 복사 → 서버는 Tables 폴더에서 읽는다 -->
+  <ItemGroup>
+    <None Include="../../Assets/Data/Table/*.csv" Link="Tables/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

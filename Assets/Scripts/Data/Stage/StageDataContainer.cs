@@ -1,11 +1,5 @@
 using UnityEngine;
 
-public enum StageType
-{
-    None = 0,
-    Adventure = 1,
-}
-
 /// <summary>StagePlatform 탭: 스테이지의 발판(블럭) 하나</summary>
 [Table("StagePlatform.csv")]
 public class StagePlatformData

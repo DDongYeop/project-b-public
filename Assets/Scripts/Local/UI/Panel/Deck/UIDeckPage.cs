@@ -1,3 +1,4 @@
+using Cysharp.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 using TMPro;
@@ -135,17 +136,20 @@ public class UIDeckPage : UIElement
     {
         if (pendingCardId != 0)
         {
-            int slot = deckViews.IndexOf(view);
-            var playerData = GameManager.Instance.PlayerData;
-            var newName = GlobalInfoStorage.GetSkillData(pendingCardId)?.Name;
-            var oldName = GlobalInfoStorage.GetSkillData(view.CardId)?.Name;
-            if (playerData.SetDeckCard(slot, pendingCardId))
-                OnMessage?.Invoke($"{oldName} → {newName}");
+            SwapAsync(deckViews.IndexOf(view), view.CardId, pendingCardId).Forget();
             CancelSwap();
             return;
         }
 
         ShowDetail(view.CardId);
+    }
+
+    private async UniTaskVoid SwapAsync(int slot, int oldCardId, int newCardId)
+    {
+        var response = await GameManager.Instance.PlayerData.SetDeckCardAsync(slot, newCardId);
+        var oldName = GlobalInfoStorage.GetSkillData(oldCardId)?.Name;
+        var newName = GlobalInfoStorage.GetSkillData(newCardId)?.Name;
+        OnMessage?.Invoke(response.IsSuccess ? $"{oldName} → {newName}" : response.Error);
     }
 
     private void OnClickCollectionCard(UICardView view)

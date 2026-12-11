@@ -83,41 +83,22 @@ public class UICheatPanel : UIBase
 
     // ---------- 진행·재화 ----------
 
-    private void OnClearStages()
-    {
-        var playerData = GameManager.Instance.PlayerData;
-        foreach (var stage in GlobalInfoStorage.GetAllStageData())
-        {
-            if (playerData.IsStageCleared(stage.Id) is false)
-                playerData.RecordStageClear(stage, 99);
-        }
+    private void OnClearStages() => RunCheat(CheatCommand.ClearAllStages, "모든 스테이지 클리어", refreshLobby: true);
 
-        RefreshLobby();
-        SetMessage("모든 스테이지 클리어");
-    }
+    private void OnGold() => RunCheat(CheatCommand.AddGold, "골드 +1000");
 
-    private void OnGold()
-    {
-#if UNITY_EDITOR || DEV || QA
-        GameManager.Instance.PlayerData.DebugAddGold(1000);
-        SetMessage("골드 +1000");
-#endif
-    }
+    private void OnCards() => RunCheat(CheatCommand.AddAllCards, "모든 카드 +10장");
 
-    private void OnCards()
-    {
-#if UNITY_EDITOR || DEV || QA
-        GameManager.Instance.PlayerData.DebugAddAllCards(10);
-        SetMessage("모든 카드 +10장");
-#endif
-    }
+    private void OnMaxLevel() => RunCheat(CheatCommand.MaxAllCards, "모든 카드 획득 · 최대 레벨");
 
-    private void OnMaxLevel()
+    private void RunCheat(CheatCommand command, string message, bool refreshLobby = false) => RunCheatAsync(command, message, refreshLobby).Forget();
+
+    private async UniTaskVoid RunCheatAsync(CheatCommand command, string message, bool refreshLobby)
     {
-#if UNITY_EDITOR || DEV || QA
-        GameManager.Instance.PlayerData.DebugMaxAllCards();
-        SetMessage("모든 카드 획득 · 최대 레벨");
-#endif
+        var response = await GameManager.Instance.PlayerData.CheatAsync(command);
+        SetMessage(response.IsSuccess ? message : response.Error);
+        if (response.IsSuccess && refreshLobby)
+            RefreshLobby();
     }
 
     private void OnReset()

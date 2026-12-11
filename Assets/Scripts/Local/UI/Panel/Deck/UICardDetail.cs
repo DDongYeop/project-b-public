@@ -1,3 +1,4 @@
+using Cysharp.Threading.Tasks;
 using System;
 using TMPro;
 using UnityEngine;
@@ -115,18 +116,21 @@ public class UICardDetail : UIElement
 
     private void OnClickUpgrade()
     {
+        UpgradeAsync().Forget();
+    }
+
+    private async UniTaskVoid UpgradeAsync()
+    {
+        int id = cardId;
+        upgradeButton.interactable = false;
         var playerData = GameManager.Instance.PlayerData;
-        var cost = playerData.GetUpgradeCost(cardId);
-        if (cost != null && playerData.HasEnoughCards(cardId) && playerData.Gold < cost.Gold)
-        {
-            onMessage?.Invoke($"골드가 부족합니다 ({playerData.Gold} / {cost.Gold})");
-            return;
-        }
+        var response = await playerData.UpgradeCardAsync(id);
 
-        if (playerData.TryUpgrade(cardId))
-            onMessage?.Invoke($"{GlobalInfoStorage.GetSkillData(cardId)?.Name} Lv.{playerData.GetCardLevel(cardId)}!");
+        // 실패 이유(골드 부족 등)는 API가 알려 준다
+        onMessage?.Invoke(response.IsSuccess ? $"{GlobalInfoStorage.GetSkillData(id)?.Name} Lv.{playerData.GetCardLevel(id)}!" : response.Error);
 
-        Refresh();
+        if (this != null && gameObject.activeInHierarchy && cardId == id)
+            Refresh();
     }
 
     private void OnClickUse()

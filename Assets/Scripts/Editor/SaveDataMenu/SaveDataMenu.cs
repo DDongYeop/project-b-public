@@ -27,21 +27,13 @@ public static class SaveDataMenu
 
     /// <summary>모든 스테이지를 1회 클리어한 상태로 (잠금 해제 확인용). 플레이 중에만 동작한다.</summary>
     [MenuItem("Tools/Project B/Save/Clear All Stages (Play Mode)")]
-    private static void ClearAllStages()
-    {
-        var playerData = GameManager.Instance.PlayerData;
-        foreach (var stage in GlobalInfoStorage.GetAllStageData())
-        {
-            if (playerData.IsStageCleared(stage.Id) is false)
-                playerData.RecordStageClear(stage, 99);
-        }
-    }
+    private static void ClearAllStages() => GameManager.Instance.PlayerData.CheatAsync(CheatCommand.ClearAllStages).Forget();
 
     [MenuItem("Tools/Project B/Save/Add 1000 Gold (Play Mode)")]
-    private static void AddGold() => GameManager.Instance.PlayerData.DebugAddGold(1000);
+    private static void AddGold() => GameManager.Instance.PlayerData.CheatAsync(CheatCommand.AddGold).Forget();
 
     [MenuItem("Tools/Project B/Save/Add 10 Of Every Card (Play Mode)")]
-    private static void AddCards() => GameManager.Instance.PlayerData.DebugAddAllCards(10);
+    private static void AddCards() => GameManager.Instance.PlayerData.CheatAsync(CheatCommand.AddAllCards).Forget();
 
     [MenuItem("Tools/Project B/Save/Clear All Stages (Play Mode)", true)]
     [MenuItem("Tools/Project B/Save/Add 1000 Gold (Play Mode)", true)]

@@ -1,3 +1,9 @@
+public enum StageType
+{
+    None = 0,
+    Adventure = 1,
+}
+
 /// <summary>Stage 탭</summary>
 [Table("Stage.csv")]
 public class StageData

@@ -2,21 +2,36 @@ using System;
 using Cysharp.Threading.Tasks;
 
 /// <summary>
-/// 플레이어 진행도(스테이지 클리어 기록) 조회·기록. 저장 방식은 IPlayerDataService가 맡는다.
-/// 스테이지 잠금 규칙: Stage.csv 순서대로, 첫 스테이지는 항상 열려 있고 나머지는 바로 앞 스테이지를 깨야 열린다.
+/// 플레이어 데이터 창구. 조회는 여기서 바로, 변경은 IPlayerApi에 요청하고 응답의 최신 데이터를 반영한다.
+/// 판정 규칙은 PlayerRules에 있다 (서버도 같은 규칙을 쓴다).
+/// 지금은 LocalPlayerApi(로컬 저장). 서버가 생기면 api만 바꿔 끼운다.
 /// </summary>
 public partial class PlayerDataManager : IManager
 {
-    private readonly IPlayerDataService service = new LocalPlayerDataService();
+    private readonly IGameTables tables = new GlobalGameTables();
+    private IPlayerApi api;
 
     public PlayerData Data { get; private set; } = new();
     public bool IsLoaded { get; private set; }
 
-    /// <summary>기록이 바뀌었을 때 (클리어·초기화)</summary>
+    /// <summary>요청을 처리하는 중 (연타 방지)</summary>
+    public bool IsBusy { get; private set; }
+
+    /// <summary>데이터가 바뀌었을 때 (클리어·레벨업·덱·초기화)</summary>
     public event Action OnChanged;
 
     public void Awake()
     {
+        if (ServerConfig.TryGetBaseUrl(out var url))
+        {
+            api = new ServerPlayerApi(url);
+            Log.Info(LogCategory.System, $"플레이어 데이터: 서버 ({url})");
+        }
+        else
+        {
+            api = new LocalPlayerApi(new LocalPlayerDataService(), tables);
+            Log.Info(LogCategory.System, "플레이어 데이터: 로컬 저장");
+        }
     }
 
     public void Start()
@@ -27,82 +42,75 @@ public partial class PlayerDataManager : IManager
     {
     }
 
-    public async UniTask LoadAsync()
+    // ---------- 요청 ----------
+
+    public async UniTask<ApiResponse> LoadAsync()
     {
-        Data = await service.LoadAsync();
-        if (EnsureStarterCards())
-            SaveAsync().Forget();
-        IsLoaded = true;
-        OnChanged?.Invoke();
+        var response = await RequestAsync(() => api.LoadAsync(), allowWhileBusy: true);
+        IsLoaded = response.IsSuccess;
+        return response;
     }
 
-    // ---------- 스테이지 ----------
-
-    public StageRecord GetStageRecord(int stageId)
-    {
-        return Data.Stages.TryGetValue(stageId, out var record) ? record : null;
-    }
-
-    public bool IsStageCleared(int stageId) => GetStageRecord(stageId)?.ClearCount > 0;
-
-    public bool IsStageUnlocked(StageData stage)
+    /// <summary>스테이지 클리어 기록 + 보상</summary>
+    public async UniTask<ApiResponse<StageReward>> ClearStageAsync(StageData stage, int turn)
     {
         if (stage == null)
-            return false;
+            return ApiResponse<StageReward>.Fail("스테이지가 없습니다");
 
-        var stages = GlobalInfoStorage.GetAllStageData();
-        for (int i = 0; i < stages.Count; i++)
+        var response = await RequestAsync(() => api.ClearStageAsync(stage.Id, turn));
+        if (response is ApiResponse<StageReward> typed)
         {
-            if (stages[i].Id != stage.Id)
-                continue;
-
-            return i == 0 || IsStageCleared(stages[i - 1].Id);
+            if (typed.IsSuccess)
+                Log.Info(LogCategory.System, $"Stage clear: {stage.Name} (turn {turn}, gold +{typed.Value.Gold}, cards {typed.Value.Cards.Count})");
+            return typed;
         }
 
-        return false;
+        return ApiResponse<StageReward>.Fail(response.Error);
     }
 
-    public void RecordStageClear(StageData stage, int turn)
+    public UniTask<ApiResponse> UpgradeCardAsync(int cardId) => RequestAsync(() => api.UpgradeCardAsync(cardId));
+
+    /// <summary>덱 slotIndex 자리에 카드를 넣는다. 이미 덱에 있는 카드면 두 자리를 맞바꾼다.</summary>
+    public UniTask<ApiResponse> SetDeckCardAsync(int slotIndex, int cardId) => RequestAsync(() => api.SetDeckCardAsync(slotIndex, cardId));
+
+    /// <summary>저장 데이터를 지우고 처음 상태로 (개발용)</summary>
+    public UniTask<ApiResponse> ResetAsync() => RequestAsync(() => api.ResetAsync(), allowWhileBusy: true);
+
+    /// <summary>치트 (DEV·QA)</summary>
+    public UniTask<ApiResponse> CheatAsync(CheatCommand command) => RequestAsync(() => api.CheatAsync(command));
+
+    // ---------- 내부 ----------
+
+    private async UniTask<ApiResponse> RequestAsync<T>(Func<UniTask<T>> request, bool allowWhileBusy = false) where T : ApiResponse
     {
-        if (stage == null)
-            return;
+        if (IsBusy && allowWhileBusy is false)
+            return ApiResponse.Fail("처리 중입니다. 잠시 후 다시 시도하세요.", Data);
 
-        if (Data.Stages.TryGetValue(stage.Id, out var record) is false)
-        {
-            record = new StageRecord { FirstClearTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds() };
-            Data.Stages.Add(stage.Id, record);
-        }
-
-        record.ClearCount++;
-        if (record.BestTurn <= 0 || turn < record.BestTurn)
-            record.BestTurn = turn;
-
-        Log.Info(LogCategory.System, $"Stage clear saved: {stage.Name} (count {record.ClearCount}, best {record.BestTurn} turn)");
-        SaveAsync().Forget();
-        OnChanged?.Invoke();
-    }
-
-    // ---------- 저장 ----------
-
-    public async UniTaskVoid SaveAsync()
-    {
+        IsBusy = true;
+        T response;
         try
         {
-            await service.SaveAsync(Data);
+            response = await request();
         }
         catch (Exception e)
         {
-            Log.Error(LogCategory.System, "저장에 실패했습니다.");
             Log.Exception(e);
+            IsBusy = false;
+            return ApiResponse.Fail("요청에 실패했습니다. 네트워크 상태를 확인하세요.", Data);
         }
-    }
 
-    /// <summary>저장 데이터를 지우고 처음 상태로 (디버그·설정 화면용)</summary>
-    public async UniTask ResetAsync()
-    {
-        await service.DeleteAsync();
-        Data = new PlayerData();
-        EnsureStarterCards();
-        OnChanged?.Invoke();
+        IsBusy = false;
+
+        // 성공이든 실패든 API가 돌려준 최신 상태를 따른다 (서버 기준)
+        if (response.Data != null)
+        {
+            Data = response.Data;
+            OnChanged?.Invoke();
+        }
+
+        if (response.IsSuccess is false)
+            Log.Warning(LogCategory.System, $"요청 실패: {response.Error}");
+
+        return response;
     }
 }

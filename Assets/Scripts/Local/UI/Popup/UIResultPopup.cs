@@ -53,12 +53,12 @@ public class UIResultPopup : UIPopup
         builder.Append($"<color=#F5B847>골드 +{reward.Gold}</color>\n");
         for (int i = 0; i < reward.Cards.Count; i++)
         {
-            var (cardId, count, isNew) = reward.Cards[i];
-            var skill = GlobalInfoStorage.GetSkillData(cardId);
+            var card = reward.Cards[i];
+            var skill = GlobalInfoStorage.GetSkillData(card.CardId);
             if (i > 0)
                 builder.Append("   ");
-            builder.Append($"{skill?.Name ?? cardId.ToString()} ×{count}");
-            if (isNew)
+            builder.Append($"{skill?.Name ?? card.CardId.ToString()} ×{card.Count}");
+            if (card.IsNew)
                 builder.Append(" <color=#7CDB8A>NEW</color>");
         }
 
