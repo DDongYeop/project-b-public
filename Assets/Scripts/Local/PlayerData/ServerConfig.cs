@@ -11,11 +11,12 @@ public static class ServerConfig
     public const string UseLocalServerKey = "ProjectB.UseLocalServer";
 #endif
 
-    // 배포 후 채울 주소 (Actions > Deploy Server 결과의 https://...run.app). QA는 dev 서버를 같이 써도 된다.
-    // 모바일은 http를 막으므로 반드시 https.
-    private const string DevUrl = "";
-    private const string QAUrl = "";
-    private const string LiveUrl = "";
+    // 서버 주소 (Actions > Deploy Server 결과의 https://...run.app). 모바일은 http를 막으므로 반드시 https.
+    // 지금은 운영 서버 없이 전부 dev 서버를 쓴다. live 서버를 따로 배포하면 LiveUrl만 바꾼다.
+    private const string DevServerUrl = "https://projectb-server-dev-447765705478.asia-northeast3.run.app";
+    private const string DevUrl = DevServerUrl;
+    private const string QAUrl = DevServerUrl;
+    private const string LiveUrl = DevServerUrl;
 
     public static bool TryGetBaseUrl(out string url)
     {
