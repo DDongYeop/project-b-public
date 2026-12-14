@@ -107,3 +107,16 @@ InitTestScene*.unity*
 
 # Claude Code
 .claude/
+
+# ---- 공개 미러 전용 (Tools/PublicMirror/gitignore-append.txt) ----
+# macOS
+.DS_Store
+
+# 외부 에셋 (라이선스상 공개 저장소에 포함하지 않음 — README의 "열기 전에 필요한 것" 참고)
+/Assets/SPUM/
+/Assets/SPUM.meta
+/Assets/Assets/Prefab/Entity/SPUM/
+/Assets/Assets/Prefab/Entity/SPUM.meta
+/Assets/Assets/Font/
+/Assets/Assets/Font.meta
+/Assets/Assets/UI/HUD/T_IC_*
