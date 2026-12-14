@@ -19,4 +19,9 @@ public interface IGameTables
     CardLevelData GetUpgradeCost(CardRarity rarity, int level);
 
     int GetMaxLevel(CardRarity rarity);
+
+    /// <summary>Shop.csv 순서 (상점 진열 순서)</summary>
+    IReadOnlyList<ShopData> ShopItems { get; }
+
+    ShopData GetShopItem(int itemId);
 }

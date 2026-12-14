@@ -9,4 +9,6 @@ public class GlobalGameTables : IGameTables
     public CardData GetCard(int cardId) => GlobalInfoStorage.GetCardData(cardId);
     public CardLevelData GetUpgradeCost(CardRarity rarity, int level) => GlobalInfoStorage.GetInfoStorage<CardLevelInfoStorage>().Get(rarity, level);
     public int GetMaxLevel(CardRarity rarity) => GlobalInfoStorage.GetInfoStorage<CardLevelInfoStorage>().GetMaxLevel(rarity);
+    public IReadOnlyList<ShopData> ShopItems => GlobalInfoStorage.GetAllShopData();
+    public ShopData GetShopItem(int itemId) => GlobalInfoStorage.GetShopData(itemId);
 }

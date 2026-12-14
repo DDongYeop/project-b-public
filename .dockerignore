@@ -1,0 +1,11 @@
+# 서버 이미지(Server/Dockerfile)에 필요한 것만 보낸다. 나머지 Unity 프로젝트(SPUM 등)는 제외.
+*
+!Server/ProjectB.Server/
+!Assets/Scripts/Data/
+!Assets/Scripts/Local/PlayerData/
+!Assets/Data/Table/
+
+Server/ProjectB.Server/bin/
+Server/ProjectB.Server/obj/
+Server/ProjectB.Server/*.db*
+**/*.meta

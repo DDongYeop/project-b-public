@@ -72,10 +72,23 @@ public class FlowManager : IManager
 
         Report(0f, "데이터 불러오는 중");
         await GameManager.Instance.Table.LoadAsync(p => Report(p * 0.4f, "데이터 불러오는 중"));
-        await GameManager.Instance.PlayerData.LoadAsync();
+
+        // 플레이어 데이터: 서버에 연결이 안 되면 다시 시도할 때까지 기다린다 (데이터 없이 진행하지 않는다)
+        while (true)
+        {
+            var load = await GameManager.Instance.PlayerData.LoadAsync();
+            if (load.IsSuccess)
+                break;
+
+            Report(0.4f, "연결 실패");
+            // 자세한 이유는 로그에 남아 있다 (PlayerDataManager)
+            await ShowMessageAsync("연결할 수 없습니다", "서버에 연결하지 못했습니다.\n인터넷 연결을 확인한 뒤 다시 시도하세요.", "다시 시도");
+            Report(0.4f, "다시 연결하는 중");
+        }
 
         Report(0.4f, "리소스 준비 중");
         await GameManager.Instance.Resource.PreloadAsync(CollectPreloadKeys(), p => Report(0.4f + p * 0.6f, "리소스 준비 중"));
+        await GameManager.Instance.Sound.LoadAsync();
 
         Report(1f, "완료");
         float remain = MinLoadingSeconds - (Time.realtimeSinceStartup - startTime);
@@ -93,7 +106,7 @@ public class FlowManager : IManager
     {
         var keys = new HashSet<string>
         {
-            UIKey.PanelTitle, UIKey.PanelLobby, UIKey.HUDBattle, UIKey.PopupResult, UIKey.PopupPause,
+            UIKey.PanelTitle, UIKey.PanelLobby, UIKey.HUDBattle, UIKey.PopupResult, UIKey.PopupPause, UIKey.PopupMessage,
         };
 
         if (Cheat.IsAvailable)
@@ -154,6 +167,47 @@ public class FlowManager : IManager
 
         SetScreen(GameScreen.Battle);
         await GameManager.Instance.Stage.StartStage(stage);
+
+        if (BattleTutorial.ShouldShow(stage))
+            await ShowTutorialAsync();
+    }
+
+    // ---------- 튜토리얼 ----------
+
+    /// <summary>첫 전투 안내. 시간을 멈추고 한 장씩 보여 준다.</summary>
+    public async UniTask ShowTutorialAsync()
+    {
+        if (Screen != GameScreen.Battle)
+            return;
+
+        SetPaused(true);
+        var pages = BattleTutorial.Pages;
+        for (int i = 0; i < pages.Count; i++)
+        {
+            bool isLast = i == pages.Count - 1;
+            bool next = await ShowMessageAsync($"{pages[i].Title}  <size=70%>({i + 1}/{pages.Count})</size>", pages[i].Body,
+                isLast ? "시작하기" : "다음", isLast ? null : "건너뛰기");
+            if (next is false || Screen != GameScreen.Battle)
+                break;
+        }
+
+        BattleTutorial.MarkSeen();
+        if (Screen == GameScreen.Battle && currentPopup == null)
+            SetPaused(false);
+    }
+
+    // ---------- 안내 팝업 ----------
+
+    /// <summary>안내 팝업을 띄우고 누른 버튼을 기다린다 (확인 = true). 다른 팝업(결과·일시정지)과 따로 뜬다.</summary>
+    public async UniTask<bool> ShowMessageAsync(string title, string message, string confirm = "확인", string cancel = null)
+    {
+        var popup = await UI.OpenUIAsync<UIMessagePopup>(UIKey.PopupMessage);
+        if (popup == null)
+            return false;
+
+        bool result = await popup.ShowAsync(title, message, confirm, cancel);
+        UI.CloseUI(popup);
+        return result;
     }
 
     public void RestartBattle()
@@ -190,7 +244,14 @@ public class FlowManager : IManager
     private async UniTaskVoid PauseAsync()
     {
         var pause = await OpenPopup<UIPausePopup>(UIKey.PopupPause);
-        pause?.Bind(Resume, RestartBattle, () => GoLobby().Forget());
+        pause?.Bind(Resume, RestartBattle, ShowHelp, () => GoLobby().Forget());
+    }
+
+    /// <summary>일시정지 → 도움말(튜토리얼). 다 보면 전투로 돌아간다.</summary>
+    private void ShowHelp()
+    {
+        ClosePopup();
+        ShowTutorialAsync().Forget();
     }
 
     public void Resume()
@@ -261,6 +322,7 @@ public class FlowManager : IManager
 
         // 일시정지 팝업이 떠 있었다면 결과로 바꾼다
         SetPaused(false);
+        GameSound.Play(result.IsVictory ? SoundKey.Victory : SoundKey.Defeat);
         var popup = await OpenPopup<UIResultPopup>(UIKey.PopupResult);
         var nextStage = result.IsVictory ? GetNextStage(battleStage) : null;
         Action onNext = nextStage != null ? () => EnterBattle(nextStage).Forget() : null;

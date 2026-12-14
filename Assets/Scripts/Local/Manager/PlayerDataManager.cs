@@ -68,6 +68,20 @@ public partial class PlayerDataManager : IManager
         return ApiResponse<StageReward>.Fail(response.Error);
     }
 
+    /// <summary>상점 구매 (골드 → 카드)</summary>
+    public async UniTask<ApiResponse<ShopPurchase>> BuyShopItemAsync(int itemId)
+    {
+        var response = await RequestAsync(() => api.BuyShopItemAsync(itemId));
+        if (response is ApiResponse<ShopPurchase> typed)
+        {
+            if (typed.IsSuccess)
+                Log.Info(LogCategory.System, $"Shop buy: {itemId} (gold -{typed.Value.SpentGold}, cards {typed.Value.Cards.Count})");
+            return typed;
+        }
+
+        return ApiResponse<ShopPurchase>.Fail(response.Error);
+    }
+
     public UniTask<ApiResponse> UpgradeCardAsync(int cardId) => RequestAsync(() => api.UpgradeCardAsync(cardId));
 
     /// <summary>덱 slotIndex 자리에 카드를 넣는다. 이미 덱에 있는 카드면 두 자리를 맞바꾼다.</summary>

@@ -18,6 +18,9 @@ public interface IPlayerApi
 
     UniTask<ApiResponse> SetDeckCardAsync(int slotIndex, int cardId);
 
+    /// <summary>상점 상품 구매 (골드 → 카드)</summary>
+    UniTask<ApiResponse<ShopPurchase>> BuyShopItemAsync(int itemId);
+
     /// <summary>저장 데이터 초기화 (개발용)</summary>
     UniTask<ApiResponse> ResetAsync();
 

@@ -1,0 +1,4 @@
+Id,Name,Price,CardCount,GuaranteedRarity,Description
+1,카드 묶음 (소),100,3,None,카드 3장
+2,카드 묶음 (중),300,10,Rare,카드 10장 · 레어 이상 1장 보장
+3,카드 묶음 (대),800,25,Epic,카드 25장 · 에픽 이상 1장 보장

@@ -11,6 +11,7 @@ public class GameManager : MonoBehaviour
 
     public UIManager UI = new();
     public ResourceManager Resource = new();
+    public SoundManager Sound = new();
     public TableManager Table = new();
     public StageManager Stage = new();
     public ProjectSettingManager ProjectSetting = new();
@@ -41,6 +42,7 @@ public class GameManager : MonoBehaviour
         {
             UI,
             Resource,
+            Sound,
             ProjectSetting,
             Table,
             Stage,

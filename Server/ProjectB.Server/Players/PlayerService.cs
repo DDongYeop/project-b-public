@@ -33,6 +33,17 @@ public class PlayerService
             : ApiResponse<StageReward>.Fail(response.Error, response.Data);
     }
 
+    public async Task<ApiResponse<ShopPurchase>> BuyShopItemAsync(string playerId, int itemId)
+    {
+        ShopPurchase purchase = null;
+        var response = await RunAsync(playerId, data =>
+            PlayerRules.BuyShopItem(data, tables, itemId, Random.Shared, out purchase));
+
+        return response.IsSuccess
+            ? ApiResponse<ShopPurchase>.Success(response.Data, purchase)
+            : ApiResponse<ShopPurchase>.Fail(response.Error, response.Data);
+    }
+
     public Task<ApiResponse> UpgradeCardAsync(string playerId, int cardId)
         => RunAsync(playerId, data => PlayerRules.UpgradeCard(data, tables, cardId));
 

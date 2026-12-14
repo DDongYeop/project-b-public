@@ -13,6 +13,7 @@ public class ServerGameTables : IGameTables
     private readonly List<StageData> stages;
     private readonly List<CardData> cards;
     private readonly List<CardLevelData> cardLevels;
+    private readonly List<ShopData> shopItems;
     private readonly Dictionary<int, StageData> stageById;
     private readonly Dictionary<int, CardData> cardById;
     private readonly Dictionary<int, SkillData> skillById;
@@ -22,6 +23,7 @@ public class ServerGameTables : IGameTables
         stages = CsvLoader.Load<StageData>(Path.Combine(tableDirectory, "Stage.csv"));
         cards = CsvLoader.Load<CardData>(Path.Combine(tableDirectory, "Card.csv"));
         cardLevels = CsvLoader.Load<CardLevelData>(Path.Combine(tableDirectory, "CardLevel.csv"));
+        shopItems = CsvLoader.Load<ShopData>(Path.Combine(tableDirectory, "Shop.csv"));
         var skills = CsvLoader.Load<SkillData>(Path.Combine(tableDirectory, "Skill.csv"));
 
         stageById = stages.ToDictionary(x => x.Id);
@@ -31,10 +33,12 @@ public class ServerGameTables : IGameTables
 
     public IReadOnlyList<StageData> Stages => stages;
     public IReadOnlyList<CardData> Cards => cards;
+    public IReadOnlyList<ShopData> ShopItems => shopItems;
 
     public StageData GetStage(int stageId) => stageById.GetValueOrDefault(stageId);
     public CardData GetCard(int cardId) => cardById.GetValueOrDefault(cardId);
     public SkillData GetSkill(int skillId) => skillById.GetValueOrDefault(skillId);
+    public ShopData GetShopItem(int itemId) => shopItems.FirstOrDefault(x => x.Id == itemId);
 
     public CardLevelData GetUpgradeCost(CardRarity rarity, int level)
         => cardLevels.FirstOrDefault(x => x.Rarity == rarity && x.Level == level);
@@ -51,7 +55,7 @@ public class ServerGameTables : IGameTables
         return max;
     }
 
-    public string Summary => $"Stage {stages.Count}, Card {cards.Count}, CardLevel {cardLevels.Count}, Skill {skillById.Count}";
+    public string Summary => $"Stage {stages.Count}, Card {cards.Count}, CardLevel {cardLevels.Count}, Shop {shopItems.Count}, Skill {skillById.Count}";
 }
 
 /// <summary>간단한 CSV → 객체 (따옴표·빈 칸 지원, 지원 타입: int·long·short·byte·float·double·bool·string·enum)</summary>

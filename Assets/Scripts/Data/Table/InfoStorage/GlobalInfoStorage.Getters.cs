@@ -52,4 +52,9 @@ public static partial class GlobalInfoStorage
     public static IReadOnlyList<CardData> GetAllCardData() => GetAll<CardData>();
 
     public static IReadOnlyList<CardLevelData> GetAllCardLevelData() => GetAll<CardLevelData>();
+
+    // ---------- 상점 ----------
+
+    public static ShopData GetShopData(int uid) => Get<ShopData>(uid);
+    public static IReadOnlyList<ShopData> GetAllShopData() => GetAll<ShopData>();
 }

@@ -126,6 +126,9 @@ public class UICardDetail : UIElement
         var playerData = GameManager.Instance.PlayerData;
         var response = await playerData.UpgradeCardAsync(id);
 
+        if (response.IsSuccess)
+            GameSound.Play(SoundKey.LevelUp);
+
         // 실패 이유(골드 부족 등)는 API가 알려 준다
         onMessage?.Invoke(response.IsSuccess ? $"{GlobalInfoStorage.GetSkillData(id)?.Name} Lv.{playerData.GetCardLevel(id)}!" : response.Error);
 

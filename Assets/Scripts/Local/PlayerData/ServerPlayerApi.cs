@@ -52,6 +52,9 @@ public class ServerPlayerApi : IPlayerApi
     public UniTask<ApiResponse> SetDeckCardAsync(int slotIndex, int cardId)
         => SendAsync<ApiResponse>("POST", "/player/deck", new { SlotIndex = slotIndex, CardId = cardId });
 
+    public UniTask<ApiResponse<ShopPurchase>> BuyShopItemAsync(int itemId)
+        => SendAsync<ApiResponse<ShopPurchase>>("POST", "/player/shop/buy", new { ItemId = itemId });
+
     public UniTask<ApiResponse> ResetAsync()
         => SendAsync<ApiResponse>("POST", "/player/reset", null);
 

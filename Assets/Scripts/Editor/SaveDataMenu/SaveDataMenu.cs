@@ -25,6 +25,14 @@ public static class SaveDataMenu
         Debug.Log($"[SaveDataMenu] Deleted {LocalPlayerDataService.SavePath}");
     }
 
+    /// <summary>첫 전투 안내를 다시 보이게 (첫 스테이지를 아직 안 깬 데이터에서 뜬다)</summary>
+    [MenuItem("Tools/Project B/Save/Reset Battle Tutorial")]
+    private static void ResetTutorial()
+    {
+        BattleTutorial.ResetSeen();
+        Debug.Log("[SaveDataMenu] 첫 전투 안내를 다시 보이게 했습니다.");
+    }
+
     /// <summary>모든 스테이지를 1회 클리어한 상태로 (잠금 해제 확인용). 플레이 중에만 동작한다.</summary>
     [MenuItem("Tools/Project B/Save/Clear All Stages (Play Mode)")]
     private static void ClearAllStages() => GameManager.Instance.PlayerData.CheatAsync(CheatCommand.ClearAllStages).Forget();

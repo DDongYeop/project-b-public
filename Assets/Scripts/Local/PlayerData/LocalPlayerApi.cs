@@ -40,6 +40,16 @@ public class LocalPlayerApi : IPlayerApi
 
     public UniTask<ApiResponse> SetDeckCardAsync(int slotIndex, int cardId) => ApplyAsync(() => PlayerRules.SetDeckCard(data, slotIndex, cardId));
 
+    public async UniTask<ApiResponse<ShopPurchase>> BuyShopItemAsync(int itemId)
+    {
+        var error = PlayerRules.BuyShopItem(data, tables, itemId, random, out var purchase);
+        if (error != null)
+            return ApiResponse<ShopPurchase>.Fail(error, data);
+
+        await SaveAsync();
+        return ApiResponse<ShopPurchase>.Success(data, purchase);
+    }
+
     public async UniTask<ApiResponse> ResetAsync()
     {
         await storage.DeleteAsync();

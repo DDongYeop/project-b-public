@@ -1,0 +1,87 @@
+# 게임 서버(Server/)를 Google Cloud Run에 배포한다. Actions 탭 > Deploy Server > Run workflow (dev / live 선택).
+# 처음 한 번 준비할 것: Server/README.md "배포" 참고
+#
+# 저장소 Variables
+#   GCP_PROJECT_ID   구글 클라우드 프로젝트 ID (비어 있으면 이 워크플로는 아무것도 하지 않는다)
+#   GCP_REGION       리전 (기본 asia-northeast3 = 서울)
+# 저장소 Secrets
+#   GCP_SA_KEY                   배포용 서비스 계정 키(JSON)
+#   SERVER_SIGNING_KEY           로그인 토큰 서명 키 (32자 이상, 아무 무작위 문자열)
+#   SERVER_DB_DEV / SERVER_DB_LIVE   PostgreSQL 연결 주소 (Neon의 postgres://... 그대로)
+
+name: Deploy Server
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "배포 대상 (dev = 치트 허용, live = 운영)"
+        type: choice
+        options: [dev, live]
+        default: dev
+
+concurrency:
+  group: deploy-server-${{ inputs.target }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: vars.GCP_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION || 'asia-northeast3' }}
+      SERVICE: projectb-server-${{ inputs.target }}
+      REPOSITORY: projectb
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 구글 클라우드 로그인
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: 이미지 저장소 준비 (없으면 만든다)
+        run: |
+          gcloud artifacts repositories describe "$REPOSITORY" --location "$REGION" --project "$PROJECT_ID" >/dev/null 2>&1 \
+            || gcloud artifacts repositories create "$REPOSITORY" --repository-format docker --location "$REGION" --project "$PROJECT_ID"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+
+      - name: 이미지 빌드 · 올리기
+        run: |
+          IMAGE="$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/server:${GITHUB_SHA::12}"
+          docker build -f Server/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Cloud Run 배포
+        env:
+          SIGNING_KEY: ${{ secrets.SERVER_SIGNING_KEY }}
+          DB: ${{ inputs.target == 'live' && secrets.SERVER_DB_LIVE || secrets.SERVER_DB_DEV }}
+          ALLOW_CHEATS: ${{ inputs.target == 'dev' && 'true' || 'false' }}
+        run: |
+          if [ ${#SIGNING_KEY} -lt 32 ]; then echo "::error::SERVER_SIGNING_KEY가 없거나 32자보다 짧습니다"; exit 1; fi
+          if [ -z "$DB" ]; then echo "::error::SERVER_DB_${{ inputs.target == 'live' && 'LIVE' || 'DEV' }} 시크릿이 없습니다"; exit 1; fi
+          # 값에 쉼표가 들어갈 수 있어 구분자를 @@로 바꾼다
+          gcloud run deploy "$SERVICE" \
+            --image "$IMAGE" \
+            --region "$REGION" \
+            --project "$PROJECT_ID" \
+            --allow-unauthenticated \
+            --min-instances 0 \
+            --max-instances 2 \
+            --memory 512Mi \
+            --set-env-vars "^@@^Auth__SigningKey=$SIGNING_KEY@@Database__PostgresConnectionString=$DB@@Game__AllowCheats=$ALLOW_CHEATS"
+
+      - name: 확인
+        run: |
+          URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT_ID" --format 'value(status.url)')
+          echo "서버 주소: $URL"
+          curl -fsS "$URL/health"
+          echo "### $SERVICE → $URL" >> "$GITHUB_STEP_SUMMARY"

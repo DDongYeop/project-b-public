@@ -32,6 +32,7 @@ Unity에서: 메뉴 **Tools > Project B > Server > Use Local Server** 를 켜고
 | `POST /player/stage-clear` `{ StageId, Turn }` | 클리어 기록 + 보상 (잠긴 스테이지면 거절) |
 | `POST /player/cards/upgrade` `{ CardId }` | 카드 레벨업 (카드·골드 부족이면 거절) |
 | `POST /player/deck` `{ SlotIndex, CardId }` | 덱 교체 |
+| `POST /player/shop/buy` `{ ItemId }` | 상점 구매 (골드 → 카드, Shop 탭) |
 | `POST /player/reset` · `/player/cheat` `{ Command }` | 개발 환경에서만 |
 
 - `/player/*`는 `Authorization: Bearer {Token}` 필요.
@@ -42,7 +43,7 @@ Unity에서: 메뉴 **Tools > Project B > Server > Use Local Server** 를 켜고
 
 `ProjectB.Server.csproj`의 Shared 항목은 Unity 파일을 그대로 컴파일한다.
 이 파일들에는 **UnityEngine·UniTask를 쓰지 말 것**:
-`PlayerRules.cs`, `PlayerData.cs`, `IGameTables.cs`, `ApiResponse.cs`, `CardData.cs`, `SkillData.cs`, `StageData.cs`, `TableAttributes.cs`
+`PlayerRules.cs`, `PlayerData.cs`, `IGameTables.cs`, `ApiResponse.cs`, `CardData.cs`, `SkillData.cs`, `StageData.cs`, `ShopData.cs`, `TableAttributes.cs`
 
 ## 설정
 
@@ -50,10 +51,45 @@ Unity에서: 메뉴 **Tools > Project B > Server > Use Local Server** 를 켜고
 |---|---|---|
 | `Auth:SigningKey` | appsettings.Development.json의 개발용 키 | **환경 변수 `Auth__SigningKey`로 반드시 지정** (32자 이상). 비어 있으면 서버가 시작하지 않는다 |
 | `Game:AllowCheats` | true | false |
-| `Database:SqlitePath` | projectb.db | (배포 단계에서 PostgreSQL로 교체 예정) |
+| `Database:SqlitePath` | projectb.db | (안 씀) |
+| `Database:PostgresConnectionString` | 비움 → SQLite | Neon 등의 `postgres://...` 주소. 있으면 PostgreSQL을 쓴다 |
 
-## 남은 일 (다음 단계)
+## 배포 (Google Cloud Run + Neon PostgreSQL)
 
-- PostgreSQL 저장소 + 배포 (Cloud Run 등) + Dockerfile + Actions 배포
-- 빌드별 서버 주소 (`Assets/Scripts/Local/PlayerData/ServerConfig.cs`의 DEV·QA·LIVE)
-- Google Play 게임즈 / Apple 로그인
+둘 다 무료 한도 안에서 시작할 수 있다. 사용자가 없을 때는 서버가 꺼져 있다가(min 0) 요청이 오면 켜진다 (첫 요청이 몇 초 느릴 수 있음).
+
+### 처음 한 번: 직접 할 일
+
+1. **Neon** (https://neon.tech) 가입 → 프로젝트 만들기
+   - 데이터베이스 두 개를 만든다: `projectb_dev`, `projectb_live` (또는 브랜치 두 개)
+   - 각각의 연결 주소(`postgres://...?sslmode=require`)를 복사해 둔다. 표는 서버가 처음 켜질 때 만든다.
+2. **Google Cloud** (https://console.cloud.google.com) 프로젝트 만들기
+   - 결제 계정 연결 (Cloud Run은 무료 한도가 있어도 결제 계정이 필요하다)
+   - API 사용 설정: **Cloud Run Admin API**, **Artifact Registry API**
+   - IAM > 서비스 계정 만들기 (예: `github-deploy`), 역할: **Cloud Run 관리자**, **Artifact Registry 관리자**, **서비스 계정 사용자**
+   - 그 서비스 계정 > 키 > JSON 키 만들기 → 파일 내용을 복사
+3. **GitHub 저장소** Settings > Secrets and variables > Actions
+   - Variables: `GCP_PROJECT_ID` (프로젝트 ID), 필요하면 `GCP_REGION` (기본 서울 `asia-northeast3`)
+   - Secrets: `GCP_SA_KEY` (JSON 키 내용), `SERVER_SIGNING_KEY` (32자 이상 무작위 문자열), `SERVER_DB_DEV`, `SERVER_DB_LIVE` (Neon 주소)
+
+### 배포
+
+Actions > **Deploy Server** > Run workflow > `dev` 또는 `live`.
+끝나면 실행 요약에 서버 주소가 나온다 (`https://projectb-server-dev-xxxx.run.app`).
+
+- `dev`: 치트·초기화 허용 (DEV·QA 빌드용)
+- `live`: 치트 꺼짐
+
+그 주소를 `Assets/Scripts/Local/PlayerData/ServerConfig.cs`의 `DevUrl` / `QAUrl` / `LiveUrl`에 넣으면
+해당 빌드가 서버를 쓴다 (비어 있으면 로컬 저장).
+
+### 로컬에서 이미지 확인 (Docker가 있을 때)
+
+```
+docker build -f Server/Dockerfile -t projectb-server .
+docker run -p 8080:8080 -e Auth__SigningKey=0123456789abcdef0123456789abcdef projectb-server
+```
+
+## 남은 일
+
+- Google Play 게임즈 / Apple 로그인 (지금은 기기 ID 게스트 로그인)

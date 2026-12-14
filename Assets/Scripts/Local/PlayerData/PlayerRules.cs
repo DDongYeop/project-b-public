@@ -15,6 +15,14 @@ public class RewardCard
     public bool IsNew;
 }
 
+/// <summary>상점 구매 결과: 쓴 골드 + 받은 카드 (같은 카드는 합쳐서)</summary>
+public class ShopPurchase
+{
+    public int ItemId;
+    public int SpentGold;
+    public List<RewardCard> Cards = new();
+}
+
 /// <summary>
 /// 플레이어 데이터를 바꾸는 게임 규칙 (진행도·보상·카드 레벨업·덱).
 /// UnityEngine에 의존하지 않는다 → 나중에 서버가 이 파일을 그대로 써서 같은 규칙으로 판정한다.
@@ -109,6 +117,32 @@ public static class PlayerRules
         owned.Count -= cost.RequiredCards;
         owned.Level++;
         data.Gold -= cost.Gold;
+        return null;
+    }
+
+    /// <summary>상점 상품 구매: 골드를 내고 해금된 카드 중에서 CardCount장. GuaranteedRarity 이상 1장 보장.</summary>
+    public static string BuyShopItem(PlayerData data, IGameTables tables, int itemId, Random random, out ShopPurchase purchase)
+    {
+        purchase = null;
+        var item = tables.GetShopItem(itemId);
+        if (item == null)
+            return $"없는 상품입니다 ({itemId})";
+        if (data.Gold < item.Price)
+            return $"골드가 부족합니다 ({data.Gold} / {item.Price})";
+
+        var rolled = new List<CardData>();
+        for (int i = 0; i < item.CardCount; i++)
+        {
+            // 첫 장은 보장 등급 이상에서 뽑는다 (해금된 카드에 그 등급이 없으면 일반 뽑기)
+            var minRarity = i == 0 ? item.GuaranteedRarity : CardRarity.None;
+            var card = RollRewardCard(data, tables, random, minRarity) ?? RollRewardCard(data, tables, random);
+            if (card == null)
+                return "뽑을 수 있는 카드가 없습니다";
+            rolled.Add(card);
+        }
+
+        data.Gold -= item.Price;
+        purchase = new ShopPurchase { ItemId = item.Id, SpentGold = item.Price, Cards = GrantCards(data, rolled) };
         return null;
     }
 
@@ -215,14 +249,26 @@ public static class PlayerRules
         var reward = new StageReward { Gold = stage.RewardGold };
         data.Gold += reward.Gold;
 
-        var counts = new Dictionary<int, int>();
-        var order = new List<int>();
+        var rolled = new List<CardData>();
         for (int i = 0; i < stage.RewardCards; i++)
         {
             var card = RollRewardCard(data, tables, random);
             if (card == null)
                 break;
+            rolled.Add(card);
+        }
 
+        reward.Cards = GrantCards(data, rolled);
+        return reward;
+    }
+
+    /// <summary>뽑은 카드를 지급하고 카드별로 합친 목록을 돌려준다 (뽑힌 순서)</summary>
+    private static List<RewardCard> GrantCards(PlayerData data, List<CardData> rolled)
+    {
+        var counts = new Dictionary<int, int>();
+        var order = new List<int>();
+        foreach (var card in rolled)
+        {
             if (counts.ContainsKey(card.Id) is false)
             {
                 counts[card.Id] = 0;
@@ -232,13 +278,14 @@ public static class PlayerRules
             counts[card.Id]++;
         }
 
+        var result = new List<RewardCard>();
         foreach (var cardId in order)
         {
             bool isNew = AddCard(data, cardId, counts[cardId]);
-            reward.Cards.Add(new RewardCard { CardId = cardId, Count = counts[cardId], IsNew = isNew });
+            result.Add(new RewardCard { CardId = cardId, Count = counts[cardId], IsNew = isNew });
         }
 
-        return reward;
+        return result;
     }
 
     /// <returns>처음 얻은 카드면 true. 처음 얻은 카드는 1장이 카드 자체가 되고 나머지가 여분이 된다.</returns>
@@ -257,13 +304,14 @@ public static class PlayerRules
         return true;
     }
 
-    private static CardData RollRewardCard(PlayerData data, IGameTables tables, Random random)
+    /// <param name="minRarity">이 등급 이상만 (None = 전부)</param>
+    private static CardData RollRewardCard(PlayerData data, IGameTables tables, Random random, CardRarity minRarity = CardRarity.None)
     {
         var pool = new List<CardData>();
         int totalWeight = 0;
         foreach (var card in tables.Cards)
         {
-            if (IsCardUnlocked(data, card) is false || RarityWeights.TryGetValue(card.Rarity, out int weight) is false)
+            if (card.Rarity < minRarity || IsCardUnlocked(data, card) is false || RarityWeights.TryGetValue(card.Rarity, out int weight) is false)
                 continue;
 
             pool.Add(card);

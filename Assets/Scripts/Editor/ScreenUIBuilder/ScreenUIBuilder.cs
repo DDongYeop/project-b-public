@@ -21,6 +21,7 @@ public static class ScreenUIBuilder
         BuildLobby();
         BuildResultPopup();
         BuildPausePopup();
+        BuildMessagePopup();
         BuildCheatPanel();
         AssetDatabase.SaveAssets();
     }
@@ -127,6 +128,7 @@ public static class ScreenUIBuilder
         var pages = new Object[tabs.Length];
         RectTransform content = null;
         UIDeckPage deckPage = null;
+        UIShopPage shopPage = null;
         foreach (var tab in tabs)
         {
             var page = CreateRect($"Page_{tab}", pageArea);
@@ -137,6 +139,8 @@ public static class ScreenUIBuilder
                 content = BuildStageList(page);
             else if (tab == LobbyTab.Deck)
                 deckPage = BuildDeckPage(page, cardTemplate);
+            else if (tab == LobbyTab.Shop)
+                shopPage = BuildShopPage(page, templates);
             else
                 BuildPlaceholderPage(page, tab);
         }
@@ -206,6 +210,7 @@ public static class ScreenUIBuilder
         Set(so, "headerTitle", headerTitle);
         Set(so, "goldText", goldText);
         Set(so, "deckPage", deckPage);
+        Set(so, "shopPage", shopPage);
         Set(so, "backButton", backButton);
         SetArray(so, "tabButtons", tabButtons);
         SetArray(so, "pages", pages);
@@ -531,6 +536,69 @@ public static class ScreenUIBuilder
         return detail;
     }
 
+    // ---------- 상점 탭 ----------
+
+    private static UIShopPage BuildShopPage(RectTransform page, RectTransform templates)
+    {
+        var content = BuildStageList(page, "ShopList");
+        var slot = BuildShopItemSlot(templates);
+
+        var shopPage = page.gameObject.AddComponent<UIShopPage>();
+        var so = new SerializedObject(shopPage);
+        Set(so, "listContent", content);
+        Set(so, "slotTemplate", slot);
+        so.ApplyModifiedPropertiesWithoutUndo();
+        return shopPage;
+    }
+
+    private static UIShopItemSlot BuildShopItemSlot(RectTransform parent)
+    {
+        const float Height = 230f;
+        var slotRect = CreateRect("ShopItemSlot", parent);
+        slotRect.sizeDelta = new Vector2(1000f, Height);
+        AddImage(slotRect, SlotColor, roundSprite);
+        SetLayout(slotRect, 0f, 1000f, Height);
+
+        var nameText = CreateText("NameText", slotRect, "카드 묶음 (중)", 54, TextAlignmentOptions.TopLeft);
+        PlaceInSlot(nameText.rectTransform, top: 40f, height: 70f);
+
+        var descriptionText = CreateText("DescriptionText", slotRect, "카드 10장 · 레어 이상 1장 보장", 34, TextAlignmentOptions.TopLeft);
+        descriptionText.color = SubTextColor;
+        descriptionText.textWrappingMode = TextWrappingModes.Normal;
+        PlaceInSlot(descriptionText.rectTransform, top: 125f, height: 80f);
+
+        // 가격 버튼: 동전 + 가격
+        var buyButton = CreateButton("BuyButton", slotRect, string.Empty, ButtonColor);
+        var buyRect = (RectTransform)buyButton.transform;
+        buyRect.anchorMin = buyRect.anchorMax = buyRect.pivot = new Vector2(1f, 0.5f);
+        buyRect.sizeDelta = new Vector2(230f, 130f);
+        buyRect.anchoredPosition = new Vector2(-30f, 0f);
+        var emptyLabel = buyButton.GetComponentInChildren<TextMeshProUGUI>();
+        if (emptyLabel != null)
+            Object.DestroyImmediate(emptyLabel.gameObject);
+
+        var coin = CreateRect("Coin", buyRect);
+        coin.anchorMin = coin.anchorMax = coin.pivot = new Vector2(0f, 0.5f);
+        coin.sizeDelta = new Vector2(48f, 48f);
+        coin.anchoredPosition = new Vector2(22f, 0f);
+        AddImage(coin, AccentColor, circleSprite).type = Image.Type.Simple;
+
+        var priceText = CreateText("PriceText", buyRect, "300", 44, TextAlignmentOptions.MidlineRight);
+        Stretch(priceText.rectTransform);
+        priceText.rectTransform.offsetMin = new Vector2(76f, 0f);
+        priceText.rectTransform.offsetMax = new Vector2(-22f, 0f);
+        priceText.color = AccentColor;
+
+        var slot = slotRect.gameObject.AddComponent<UIShopItemSlot>();
+        var so = new SerializedObject(slot);
+        Set(so, "nameText", nameText);
+        Set(so, "descriptionText", descriptionText);
+        Set(so, "buyButton", buyButton);
+        Set(so, "priceText", priceText);
+        so.ApplyModifiedPropertiesWithoutUndo();
+        return slot;
+    }
+
     private static void BuildPlaceholderPage(RectTransform page, LobbyTab tab)
     {
         var text = CreateText("ComingSoon", CreateCentered("Center", page, new Vector2(900f, 300f)),
@@ -540,10 +608,10 @@ public static class ScreenUIBuilder
         Stretch(text.rectTransform);
     }
 
-    /// <summary>전투 탭: 스테이지 스크롤 목록. Content를 돌려준다.</summary>
-    private static RectTransform BuildStageList(RectTransform page)
+    /// <summary>세로 스크롤 목록 (전투 탭 스테이지, 상점 상품). Content를 돌려준다.</summary>
+    private static RectTransform BuildStageList(RectTransform page, string name = "StageList")
     {
-        var scrollRect = CreateRect("StageList", page);
+        var scrollRect = CreateRect(name, page);
         Stretch(scrollRect);
         scrollRect.offsetMin = new Vector2(40f, 30f);
         scrollRect.offsetMax = new Vector2(-40f, -30f);
@@ -691,7 +759,7 @@ public static class ScreenUIBuilder
         var popup = root.gameObject.AddComponent<UIPausePopup>();
         CreateFullscreenImage("Dim", root, new Color(0f, 0f, 0f, 0.7f));
 
-        var card = CreateCentered("Card", root, new Vector2(760f, 820f));
+        var card = CreateCentered("Card", root, new Vector2(760f, 1150f));
         AddImage(card, SlotColor, roundSprite, raycastTarget: true);
 
         var title = CreateText("Title", CreateBand("TitleArea", card, top: true, height: 180f), "일시정지", 72, TextAlignmentOptions.Center);
@@ -705,17 +773,72 @@ public static class ScreenUIBuilder
 
         var resumeButton = CreateButton("ResumeButton", list, "계속하기", PrimaryButtonColor);
         var retryButton = CreateButton("RetryButton", list, "다시하기", ButtonColor);
+        var helpButton = CreateButton("HelpButton", list, "도움말", ButtonColor);
+        var soundButton = CreateButton("SoundButton", list, "소리: 켜짐", ButtonColor);
         var lobbyButton = CreateButton("LobbyButton", list, "로비로", ButtonColor);
-        foreach (var button in new[] { resumeButton, retryButton, lobbyButton })
+        foreach (var button in new[] { resumeButton, retryButton, helpButton, soundButton, lobbyButton })
             SetLayout((RectTransform)button.transform, 0f, 600f, 140f);
 
         var so = new SerializedObject(popup);
         Set(so, "resumeButton", resumeButton);
         Set(so, "retryButton", retryButton);
+        Set(so, "helpButton", helpButton);
+        Set(so, "soundButton", soundButton);
+        Set(so, "soundLabel", soundButton.GetComponentInChildren<TextMeshProUGUI>());
         Set(so, "lobbyButton", lobbyButton);
         so.ApplyModifiedPropertiesWithoutUndo();
 
         SavePrefab(root.gameObject, UIKey.PopupPause);
+    }
+
+    // ---------- 안내 팝업 (공용) ----------
+
+    private static void BuildMessagePopup()
+    {
+        var root = CreateScreenRoot("Popup_Message");
+        var popup = root.gameObject.AddComponent<UIMessagePopup>();
+        CreateFullscreenImage("Dim", root, new Color(0f, 0f, 0f, 0.7f));
+
+        var card = CreateCentered("Card", root, new Vector2(900f, 900f));
+        AddImage(card, SlotColor, roundSprite, raycastTarget: true);
+
+        var title = CreateText("Title", CreateBand("TitleArea", card, top: true, height: 170f), "알림", 60, TextAlignmentOptions.Center);
+        title.color = AccentColor;
+        Stretch(title.rectTransform, 20f);
+
+        var message = CreateText("Message", card, "내용", 42, TextAlignmentOptions.Center);
+        Stretch(message.rectTransform);
+        message.rectTransform.offsetMin = new Vector2(60f, 230f);
+        message.rectTransform.offsetMax = new Vector2(-60f, -180f);
+        message.textWrappingMode = TextWrappingModes.Normal;
+        message.enableAutoSizing = true;
+        message.fontSizeMin = 26f;
+        message.fontSizeMax = 42f;
+        message.lineSpacing = 12f;
+
+        var buttons = CreateBand("Buttons", card, top: false, height: 150f, offset: 50f);
+        var layout = buttons.gameObject.AddComponent<HorizontalLayoutGroup>();
+        layout.spacing = 30f;
+        layout.padding = new RectOffset(50, 50, 0, 0);
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = true;
+        var cancelButton = CreateButton("CancelButton", buttons, "취소", ButtonColor);
+        var confirmButton = CreateButton("ConfirmButton", buttons, "확인", PrimaryButtonColor);
+        foreach (var button in new[] { cancelButton, confirmButton })
+            button.GetComponentInChildren<TextMeshProUGUI>().fontSize = 46;
+
+        var so = new SerializedObject(popup);
+        Set(so, "titleText", title);
+        Set(so, "messageText", message);
+        Set(so, "confirmButton", confirmButton);
+        Set(so, "confirmLabel", confirmButton.GetComponentInChildren<TextMeshProUGUI>());
+        Set(so, "cancelButton", cancelButton);
+        Set(so, "cancelLabel", cancelButton.GetComponentInChildren<TextMeshProUGUI>());
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        SavePrefab(root.gameObject, UIKey.PopupMessage);
     }
 
     // ---------- 치트 (에디터·DEV·QA) ----------

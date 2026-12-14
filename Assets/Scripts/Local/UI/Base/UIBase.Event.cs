@@ -20,10 +20,11 @@ public partial class UIBase
     private readonly Dictionary<UnityEventBase, Action> unbindActionDict = new();
 
     #region Button
-    protected void BindButton(Button button, UnityAction action)
+    /// <param name="clickSound">누를 때 클릭음 (손패 카드처럼 자체 소리가 있으면 false)</param>
+    protected void BindButton(Button button, UnityAction action, bool clickSound = true)
     {
         if (IsValid(button, action, nameof(BindButton)))
-            BindEvent(button.onClick, action);
+            BindEvent(button.onClick, clickSound ? () => { GameSound.Play(SoundKey.Click); action(); } : action);
         else if (button != null)
             UnbindEvent(button.onClick);
     }

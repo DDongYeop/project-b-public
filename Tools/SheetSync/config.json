@@ -17,6 +17,7 @@
     { "sheet": "SkillStatChangeEffect", "gid": 11, "classFile": "Assets/Scripts/Data/Skill/SkillEffectData.cs" },
     { "sheet": "Card", "gid": 12, "classFile": "Assets/Scripts/Data/Card/CardData.cs" },
     { "sheet": "CardLevel", "gid": 13, "classFile": "Assets/Scripts/Data/Card/CardData.cs" },
-    { "sheet": "Status", "gid": 14, "className": "StatDefinition", "classFile": "Assets/Scripts/Data/Entity/StatDefinition.cs" }
+    { "sheet": "Status", "gid": 14, "className": "StatDefinition", "classFile": "Assets/Scripts/Data/Entity/StatDefinition.cs" },
+    { "sheet": "Shop", "gid": 15, "classFile": "Assets/Scripts/Data/Shop/ShopData.cs" }
   ]
 }

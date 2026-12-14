@@ -14,6 +14,7 @@ using ProjectB.Server.Tables;
 //   POST /player/stage-clear      { "StageId", "Turn" }            → ApiResponse<StageReward>
 //   POST /player/cards/upgrade    { "CardId" }                     → ApiResponse
 //   POST /player/deck             { "SlotIndex", "CardId" }        → ApiResponse
+//   POST /player/shop/buy         { "ItemId" }                     → ApiResponse<ShopPurchase>
 //   POST /player/reset                                             → ApiResponse   (Game:AllowCheats일 때만)
 //   POST /player/cheat            { "Command": "AddGold" }         → ApiResponse   (Game:AllowCheats일 때만)
 //   GET  /health
@@ -42,8 +43,14 @@ GlobalInfoStorage.Tables = tables;
 builder.Services.AddSingleton<IGameTables>(tables);
 
 // 저장소 · 서비스
+// PostgreSQL 연결 문자열이 있으면 PostgreSQL(운영), 없으면 SQLite 파일(로컬 개발)
+var postgres = builder.Configuration["Database:PostgresConnectionString"];
 var databasePath = builder.Configuration["Database:SqlitePath"] ?? "projectb.db";
-builder.Services.AddSingleton<IPlayerStore>(new SqlitePlayerStore(databasePath, json));
+IPlayerStore playerStore = string.IsNullOrWhiteSpace(postgres)
+    ? new SqlitePlayerStore(databasePath, json)
+    : new PostgresPlayerStore(postgres, json);
+var databaseName = string.IsNullOrWhiteSpace(postgres) ? $"SQLite {databasePath}" : "PostgreSQL";
+builder.Services.AddSingleton(playerStore);
 builder.Services.AddSingleton<PlayerService>();
 
 // 인증
@@ -67,7 +74,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 bool allowCheats = app.Configuration.GetValue<bool>("Game:AllowCheats");
-app.Logger.LogInformation("Tables: {Summary} / DB: {Db} / Cheats: {Cheats}", tables.Summary, databasePath, allowCheats);
+app.Logger.LogInformation("Tables: {Summary} / DB: {Db} / Cheats: {Cheats}", tables.Summary, databaseName, allowCheats);
 
 app.MapGet("/health", () => Results.Ok(new { Status = "ok", Tables = tables.Summary }));
 
@@ -90,6 +97,9 @@ player.MapPost("/stage-clear", (ClearStageRequest request, ClaimsPrincipal user,
 player.MapPost("/cards/upgrade", (UpgradeCardRequest request, ClaimsPrincipal user, PlayerService service)
     => service.UpgradeCardAsync(PlayerId(user), request.CardId));
 
+player.MapPost("/shop/buy", (BuyShopItemRequest request, ClaimsPrincipal user, PlayerService service)
+    => service.BuyShopItemAsync(PlayerId(user), request.ItemId));
+
 player.MapPost("/deck", (SetDeckCardRequest request, ClaimsPrincipal user, PlayerService service)
     => service.SetDeckCardAsync(PlayerId(user), request.SlotIndex, request.CardId));
 
@@ -110,4 +120,5 @@ public class GuestLoginResponse { public string Token { get; set; } public strin
 public class ClearStageRequest { public int StageId { get; set; } public int Turn { get; set; } }
 public class UpgradeCardRequest { public int CardId { get; set; } }
 public class SetDeckCardRequest { public int SlotIndex { get; set; } public int CardId { get; set; } }
+public class BuyShopItemRequest { public int ItemId { get; set; } }
 public class CheatRequest { public CheatCommand Command { get; set; } }

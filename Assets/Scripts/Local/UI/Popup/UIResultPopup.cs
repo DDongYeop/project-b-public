@@ -49,17 +49,26 @@ public class UIResultPopup : UIPopup
             return "<color=#9AA0B4>보상 없음</color>";
 
         // 1줄: 골드 / 2줄~: 카드 (자동 줄바꿈)
+        return $"<color=#F5B847>골드 +{reward.Gold}</color>\n" + FormatCards(reward.Cards);
+    }
+
+    private const char NoBreakSpace = '\u00A0';
+
+    /// <summary>받은 카드 목록: "베기 ×2   찌르기 ×1 NEW" (상점 구매 결과에도 쓴다)</summary>
+    public static string FormatCards(System.Collections.Generic.IReadOnlyList<RewardCard> cards)
+    {
         var builder = new System.Text.StringBuilder();
-        builder.Append($"<color=#F5B847>골드 +{reward.Gold}</color>\n");
-        for (int i = 0; i < reward.Cards.Count; i++)
+        for (int i = 0; i < cards.Count; i++)
         {
-            var card = reward.Cards[i];
+            var card = cards[i];
             var skill = GlobalInfoStorage.GetSkillData(card.CardId);
             if (i > 0)
                 builder.Append("   ");
-            builder.Append($"{skill?.Name ?? card.CardId.ToString()} ×{card.Count}");
+            // 이름 안에서 줄이 바뀌지 않게 (줄바꿈은 카드 사이에서만)
+            var name = (skill?.Name ?? card.CardId.ToString()).Replace(' ', NoBreakSpace);
+            builder.Append($"{name}{NoBreakSpace}×{card.Count}");
             if (card.IsNew)
-                builder.Append(" <color=#7CDB8A>NEW</color>");
+                builder.Append($"{NoBreakSpace}<color=#7CDB8A>NEW</color>");
         }
 
         return builder.ToString();
